@@ -1,8 +1,23 @@
 import { writeDefaultProjectFiles } from './config.js';
 import { runTrendJob } from './pipeline.js';
 
+function parseRunDate(): Date | undefined {
+  const value = process.env.RUN_DATE;
+  if (!value) {
+    return undefined;
+  }
+
+  const parsed = new Date(value);
+  if (Number.isNaN(parsed.getTime())) {
+    throw new Error(`Invalid RUN_DATE: ${value}`);
+  }
+
+  return parsed;
+}
+
 async function main() {
   const [, , command = 'run'] = process.argv;
+  const now = parseRunDate();
 
   if (command === 'init') {
     await writeDefaultProjectFiles();
@@ -17,7 +32,7 @@ async function main() {
     }
 
     const runOnce = async () => {
-      await runTrendJob();
+      await runTrendJob({ now });
     };
 
     await runOnce();
@@ -27,7 +42,7 @@ async function main() {
     return;
   }
 
-  await runTrendJob();
+  await runTrendJob({ now });
 }
 
 main().catch((error) => {

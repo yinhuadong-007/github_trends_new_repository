@@ -40,6 +40,10 @@ function getNextLink(linkHeader: string | null): string | null {
   return null;
 }
 
+function sleep(ms: number) {
+  return new Promise((resolve) => setTimeout(resolve, ms));
+}
+
 export function buildSearchQuery(term: string): string {
   const trimmed = term.trim();
   if (!trimmed) {
@@ -59,6 +63,7 @@ export async function collectRepositoriesFromSearch(
 
   const perPage = options.perPage ?? 100;
   const maxPages = options.maxPages ?? 20;
+  const requestDelayMs = options.requestDelayMs ?? 0;
   const snapshotDate = options.snapshotDate ?? new Date().toISOString().slice(0, 10);
   const cutoff = options.createdAfter.getTime();
   const seen = new Set<string>();
@@ -105,6 +110,10 @@ export async function collectRepositoriesFromSearch(
 
     nextUrl = nextLink;
     page += 1;
+
+    if (requestDelayMs > 0) {
+      await sleep(requestDelayMs);
+    }
   }
 
   return results;

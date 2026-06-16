@@ -24,6 +24,10 @@ function sortSnapshots(repos: RepoSnapshot[]): RepoSnapshot[] {
   });
 }
 
+function sleep(ms: number) {
+  return new Promise((resolve) => setTimeout(resolve, ms));
+}
+
 export interface RunTrendJobOptions {
   now?: Date;
   fetchImpl?: typeof fetch;
@@ -37,6 +41,7 @@ export async function runTrendJob(options: RunTrendJobOptions = {}) {
   const rootTerms = await loadRootTerms(runtimeConfig.rootTermsPath);
   const scoring = await loadScoringConfig(runtimeConfig.scoringPath);
   await ensureDirectories();
+  const requestDelayMs = runtimeConfig.githubToken ? Number(process.env.GITHUB_SEARCH_DELAY_MS ?? '1500') : Number(process.env.GITHUB_SEARCH_DELAY_MS ?? '3000');
 
   const db = await TrendDatabase.open(runtimeConfig.databasePath);
   const runDate = toDateString(now);
@@ -53,13 +58,18 @@ export async function runTrendJob(options: RunTrendJobOptions = {}) {
           token: runtimeConfig.githubToken,
           perPage: 100,
           maxPages: 20,
-          snapshotDate: runDate
+          snapshotDate: runDate,
+          requestDelayMs
         });
         allFetched.push(...repos);
       } catch (error) {
         const message = error instanceof Error ? error.message : String(error);
         errors.push(`${term}: ${message}`);
         logger.warn(message);
+      } finally {
+        if (requestDelayMs > 0) {
+          await sleep(requestDelayMs);
+        }
       }
     }
 

@@ -34,6 +34,7 @@ export interface CollectRepositoriesOptions {
   token?: string;
   baseUrl?: string;
   snapshotDate?: string;
+  requestDelayMs?: number;
 }
 
 export interface RuntimeConfig {

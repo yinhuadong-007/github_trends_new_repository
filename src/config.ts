@@ -1,4 +1,5 @@
 import { readFile, writeFile, mkdir } from 'node:fs/promises';
+import { existsSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { ScoringConfig, RuntimeConfig } from './types.js';
@@ -10,6 +11,42 @@ export function resolveProjectPath(...segments: string[]): string {
   return path.join(projectRoot, ...segments);
 }
 
+function stripBom(value: string): string {
+  return value.replace(/^\uFEFF/, '');
+}
+
+export function loadProjectEnv(filePath = resolveProjectPath('.env')) {
+  if (!existsSync(filePath)) {
+    return;
+  }
+
+  const raw = readFileSync(filePath, 'utf8');
+  for (const line of raw.split(/\r?\n/)) {
+    const trimmed = line.trim();
+    if (!trimmed || trimmed.startsWith('#')) {
+      continue;
+    }
+
+    const separatorIndex = trimmed.indexOf('=');
+    if (separatorIndex <= 0) {
+      continue;
+    }
+
+    const key = trimmed.slice(0, separatorIndex).trim();
+    let value = trimmed.slice(separatorIndex + 1).trim();
+    if (
+      (value.startsWith('"') && value.endsWith('"')) ||
+      (value.startsWith("'") && value.endsWith("'"))
+    ) {
+      value = value.slice(1, -1);
+    }
+
+    if (!process.env[key]) {
+      process.env[key] = value;
+    }
+  }
+}
+
 export async function ensureDirectories() {
   await mkdir(resolveProjectPath('data'), { recursive: true });
   await mkdir(resolveProjectPath('output'), { recursive: true });
@@ -17,7 +54,7 @@ export async function ensureDirectories() {
 
 export async function loadRootTerms(filePath = resolveProjectPath('config', 'root-terms.json')): Promise<string[]> {
   const raw = await readFile(filePath, 'utf8');
-  const parsed = JSON.parse(raw) as unknown;
+  const parsed = JSON.parse(stripBom(raw)) as unknown;
   if (!Array.isArray(parsed) || parsed.some((item) => typeof item !== 'string' || !item.trim())) {
     throw new Error(`Invalid root terms config: ${filePath}`);
   }
@@ -26,7 +63,7 @@ export async function loadRootTerms(filePath = resolveProjectPath('config', 'roo
 
 export async function loadScoringConfig(filePath = resolveProjectPath('config', 'scoring.json')): Promise<ScoringConfig> {
   const raw = await readFile(filePath, 'utf8');
-  const parsed = JSON.parse(raw) as Partial<ScoringConfig>;
+  const parsed = JSON.parse(stripBom(raw)) as Partial<ScoringConfig>;
   const growthRateWeight = Number(parsed.growthRateWeight);
   const absoluteDeltaWeight = Number(parsed.absoluteDeltaWeight);
   if (!Number.isFinite(growthRateWeight) || !Number.isFinite(absoluteDeltaWeight)) {
@@ -36,6 +73,7 @@ export async function loadScoringConfig(filePath = resolveProjectPath('config', 
 }
 
 export function loadRuntimeConfig(): RuntimeConfig {
+  loadProjectEnv();
   return {
     githubToken: process.env.GITHUB_TOKEN || undefined,
     feishuWebhookUrl: process.env.FEISHU_WEBHOOK_URL || undefined,
