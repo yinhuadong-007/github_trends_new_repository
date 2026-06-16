@@ -5,7 +5,7 @@ import { TrendDatabase } from './db.js';
 import { computeTopRepositories } from './scoring.js';
 import { formatFeishuText, sendFeishuWebhook } from './notify.js';
 import { ensureDirectories, loadRootTerms, loadScoringConfig, loadRuntimeConfig } from './config.js';
-import { RankedRepository, RepoSnapshot } from './types.js';
+import { CommandRunner, RankedRepository, RepoSnapshot } from './types.js';
 
 function toDateString(date: Date): string {
   return date.toISOString().slice(0, 10);
@@ -32,6 +32,7 @@ export interface RunTrendJobOptions {
   now?: Date;
   fetchImpl?: typeof fetch;
   logger?: Pick<Console, 'log' | 'warn' | 'error'>;
+  commandRunner?: CommandRunner;
 }
 
 export async function runTrendJob(options: RunTrendJobOptions = {}) {
@@ -41,7 +42,7 @@ export async function runTrendJob(options: RunTrendJobOptions = {}) {
   const rootTerms = await loadRootTerms(runtimeConfig.rootTermsPath);
   const scoring = await loadScoringConfig(runtimeConfig.scoringPath);
   await ensureDirectories();
-  const requestDelayMs = runtimeConfig.githubToken ? Number(process.env.GITHUB_SEARCH_DELAY_MS ?? '1500') : Number(process.env.GITHUB_SEARCH_DELAY_MS ?? '3000');
+  const requestDelayMs = runtimeConfig.openCliSearchDelayMs;
 
   const db = await TrendDatabase.open(runtimeConfig.databasePath);
   const runDate = toDateString(now);
@@ -53,13 +54,11 @@ export async function runTrendJob(options: RunTrendJobOptions = {}) {
     for (const term of rootTerms) {
       try {
         const repos = await collectRepositoriesFromSearch(term, {
-          fetchImpl: options.fetchImpl,
+          commandRunner: options.commandRunner,
           createdAfter: cutoffDate,
-          token: runtimeConfig.githubToken,
-          perPage: 100,
-          maxPages: 20,
+          openCliCommand: runtimeConfig.openCliCommand,
+          searchLimit: runtimeConfig.openCliSearchLimit,
           snapshotDate: runDate,
-          requestDelayMs
         });
         allFetched.push(...repos);
       } catch (error) {

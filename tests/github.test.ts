@@ -1,63 +1,69 @@
 import { describe, expect, it } from 'vitest';
-import { buildSearchQuery, collectRepositoriesFromSearch } from '../src/github.js';
+import { buildSearchArgs, collectRepositoriesFromSearch } from '../src/github.js';
 
 describe('github search', () => {
-  it('builds a search query for a root term', () => {
-    expect(buildSearchQuery('ai')).toBe('ai in:name,description,readme stars:>0 sort:stars-desc');
+  it('builds opencli arguments for a root term', () => {
+    expect(buildSearchArgs('ai', 1000)).toEqual([
+      'gh',
+      'search',
+      'repos',
+      'ai',
+      '--json',
+      'fullName,url,description,createdAt,stargazersCount',
+      '--limit',
+      '1000',
+      '--match',
+      'name',
+      '--match',
+      'description',
+      '--match',
+      'readme',
+      '--sort',
+      'stars',
+      '--order',
+      'desc'
+    ]);
   });
 
-  it('collects every page and filters repositories older than 30 days', async () => {
-    const calls: string[] = [];
-    const fetchImpl: typeof fetch = async (input) => {
-      const url = String(input);
-      calls.push(url);
-
-      if (/[?&]page=1(?:&|$)/.test(url)) {
-        return new Response(
-          JSON.stringify({
-            items: [
-              {
-                html_url: 'https://github.com/a/keep-me',
-                stargazers_count: 100,
-                description: 'keep',
-                created_at: '2026-06-01T00:00:00Z',
-                full_name: 'a/keep-me'
-              }
-            ]
-          }),
-          {
-            headers: {
-              Link: '<https://api.github.com/search/repositories?q=ai&page=2>; rel="next"',
-              'Content-Type': 'application/json'
-            }
-          }
-        );
-      }
-
-      return new Response(
-        JSON.stringify({
-          items: [
+  it('collects repositories from opencli output and filters repositories older than 30 days', async () => {
+    const calls: Array<{ command: string; args: string[] }> = [];
+    const commandRunner = {
+      async run(command: string, args: string[]) {
+        calls.push({ command, args });
+        return {
+          exitCode: 0,
+          stderr: '',
+          stdout: JSON.stringify([
             {
-              html_url: 'https://github.com/a/drop-me',
-              stargazers_count: 50,
+              fullName: 'a/keep-me',
+              url: 'https://github.com/a/keep-me',
+              stargazersCount: 100,
+              description: 'keep',
+              createdAt: '2026-06-01T00:00:00Z'
+            },
+            {
+              fullName: 'a/drop-me',
+              url: 'https://github.com/a/drop-me',
+              stargazersCount: 50,
               description: 'drop',
-              created_at: '2026-04-01T00:00:00Z',
-              full_name: 'a/drop-me'
+              createdAt: '2026-04-01T00:00:00Z'
             }
-          ]
-        }),
-        { headers: { 'Content-Type': 'application/json' } }
-      );
+          ])
+        };
+      }
     };
 
     const result = await collectRepositoriesFromSearch('ai', {
-      fetchImpl,
+      commandRunner,
       createdAfter: new Date('2026-05-17T00:00:00Z'),
-      perPage: 1,
-      maxPages: 10
+      snapshotDate: '2026-06-16',
+      openCliCommand: 'opencli',
+      searchLimit: 1000
     });
 
-    expect(calls).toHaveLength(2);
+    expect(calls).toHaveLength(1);
+    expect(calls[0].command).toBe('opencli');
+    expect(calls[0].args.slice(0, 4)).toEqual(['gh', 'search', 'repos', 'ai']);
     expect(result).toHaveLength(1);
     expect(result[0]).toMatchObject({
       fullName: 'a/keep-me',
@@ -65,7 +71,8 @@ describe('github search', () => {
       stargazersCount: 100,
       description: 'keep',
       createdAt: '2026-06-01T00:00:00Z',
-      term: 'ai'
+      term: 'ai',
+      snapshotDate: '2026-06-16'
     });
   });
 });

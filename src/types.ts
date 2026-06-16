@@ -27,21 +27,30 @@ export interface RepoScore extends RepoSnapshot {
 export interface RankedRepository extends RepoScore {}
 
 export interface CollectRepositoriesOptions {
-  fetchImpl?: typeof fetch;
   createdAfter: Date;
-  perPage?: number;
-  maxPages?: number;
-  token?: string;
-  baseUrl?: string;
   snapshotDate?: string;
-  requestDelayMs?: number;
+  openCliCommand?: string;
+  searchLimit?: number;
+  commandRunner?: CommandRunner;
 }
 
 export interface RuntimeConfig {
-  githubToken?: string;
+  openCliCommand: string;
+  openCliSearchLimit: number;
+  openCliSearchDelayMs: number;
   feishuWebhookUrl?: string;
   databasePath: string;
   outputPath: string;
   rootTermsPath: string;
   scoringPath: string;
+}
+
+export interface CommandResult {
+  stdout: string;
+  stderr: string;
+  exitCode: number;
+}
+
+export interface CommandRunner {
+  run(command: string, args: string[]): Promise<CommandResult>;
 }

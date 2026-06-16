@@ -1,11 +1,9 @@
 import { readFile, writeFile, mkdir } from 'node:fs/promises';
 import { existsSync, readFileSync } from 'node:fs';
 import path from 'node:path';
-import { fileURLToPath } from 'node:url';
 import { ScoringConfig, RuntimeConfig } from './types.js';
 
-const moduleDir = path.dirname(fileURLToPath(import.meta.url));
-export const projectRoot = path.resolve(moduleDir, '..');
+export const projectRoot = process.cwd();
 
 export function resolveProjectPath(...segments: string[]): string {
   return path.join(projectRoot, ...segments);
@@ -75,7 +73,9 @@ export async function loadScoringConfig(filePath = resolveProjectPath('config', 
 export function loadRuntimeConfig(): RuntimeConfig {
   loadProjectEnv();
   return {
-    githubToken: process.env.GITHUB_TOKEN || undefined,
+    openCliCommand: process.env.OPENCLI_COMMAND || 'opencli',
+    openCliSearchLimit: Number(process.env.OPENCLI_SEARCH_LIMIT ?? '1000'),
+    openCliSearchDelayMs: Number(process.env.OPENCLI_SEARCH_DELAY_MS ?? '2000'),
     feishuWebhookUrl: process.env.FEISHU_WEBHOOK_URL || undefined,
     databasePath: process.env.DATABASE_URL || resolveProjectPath('data', 'github-trending.sqlite'),
     outputPath: process.env.OUTPUT_PATH || resolveProjectPath('output', 'latest.json'),
@@ -89,7 +89,9 @@ export async function writeDefaultProjectFiles() {
   await writeFile(
     resolveProjectPath('.env.example'),
     [
-      'GITHUB_TOKEN=',
+      'OPENCLI_COMMAND=opencli',
+      'OPENCLI_SEARCH_LIMIT=1000',
+      'OPENCLI_SEARCH_DELAY_MS=2000',
       'FEISHU_WEBHOOK_URL=',
       'DATABASE_URL=',
       'OUTPUT_PATH=',

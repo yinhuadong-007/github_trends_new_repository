@@ -22,6 +22,7 @@ async function main() {
   if (command === 'init') {
     await writeDefaultProjectFiles();
     console.log('Initialized default project files.');
+    process.exit(0);
     return;
   }
 
@@ -43,9 +44,10 @@ async function main() {
   }
 
   await runTrendJob({ now });
+  process.exit(0);
 }
 
 main().catch((error) => {
   console.error(error instanceof Error ? error.stack ?? error.message : String(error));
-  process.exitCode = 1;
+  process.exit(1);
 });

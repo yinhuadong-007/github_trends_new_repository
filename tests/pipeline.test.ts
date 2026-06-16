@@ -10,8 +10,9 @@ const savedEnv = {
   ROOT_TERMS_PATH: process.env.ROOT_TERMS_PATH,
   SCORING_PATH: process.env.SCORING_PATH,
   FEISHU_WEBHOOK_URL: process.env.FEISHU_WEBHOOK_URL,
-  GITHUB_TOKEN: process.env.GITHUB_TOKEN,
-  GITHUB_SEARCH_DELAY_MS: process.env.GITHUB_SEARCH_DELAY_MS
+  OPENCLI_COMMAND: process.env.OPENCLI_COMMAND,
+  OPENCLI_SEARCH_LIMIT: process.env.OPENCLI_SEARCH_LIMIT,
+  OPENCLI_SEARCH_DELAY_MS: process.env.OPENCLI_SEARCH_DELAY_MS
 };
 
 function restoreEnv() {
@@ -44,51 +45,49 @@ describe.sequential('runTrendJob', () => {
     process.env.ROOT_TERMS_PATH = rootTermsPath;
     process.env.SCORING_PATH = scoringPath;
     process.env.FEISHU_WEBHOOK_URL = 'https://example.com/feishu';
-    process.env.GITHUB_TOKEN = 'test-token';
-    process.env.GITHUB_SEARCH_DELAY_MS = '0';
+    process.env.OPENCLI_COMMAND = 'opencli';
+    process.env.OPENCLI_SEARCH_LIMIT = '1000';
+    process.env.OPENCLI_SEARCH_DELAY_MS = '0';
 
     let runPhase: 'first' | 'second' = 'first';
+    const commandRunner = {
+      async run(command: string, args: string[]) {
+        expect(command).toBe('opencli');
+        expect(args.slice(0, 3)).toEqual(['gh', 'search', 'repos']);
+
+        const stars = runPhase === 'first' ? 100 : 120;
+        return {
+          exitCode: 0,
+          stderr: '',
+          stdout: JSON.stringify([
+            {
+              fullName: 'octo/ai-repo',
+              url: 'https://github.com/octo/ai-repo',
+              description: 'AI repo',
+              createdAt: '2026-06-10T00:00:00Z',
+              stargazersCount: stars
+            }
+          ])
+        };
+      }
+    };
+
     const fetchImpl: typeof fetch = async (input, init) => {
       const url = String(input);
       if (init?.method === 'POST' && url === 'https://example.com/feishu') {
         return new Response(JSON.stringify({ ok: true }), { status: 200 });
       }
 
-      if (url.startsWith('https://api.github.com/search/repositories')) {
-        const stars = runPhase === 'first' ? 100 : 120;
-        const createdAt = '2026-06-10T00:00:00Z';
-
-        return new Response(
-          JSON.stringify({
-            items: [
-              {
-                full_name: 'octo/ai-repo',
-                html_url: 'https://github.com/octo/ai-repo',
-                description: 'AI repo',
-                created_at: createdAt,
-                stargazers_count: stars
-              }
-            ]
-          }),
-          {
-            status: 200,
-            headers: {
-              'Content-Type': 'application/json'
-            }
-          }
-        );
-      }
-
       throw new Error(`Unexpected request: ${url}`);
     };
 
     runPhase = 'first';
-    const first = await runTrendJob({ now: new Date('2026-06-16T00:00:00Z'), fetchImpl, logger: console });
+    const first = await runTrendJob({ now: new Date('2026-06-16T00:00:00Z'), commandRunner, fetchImpl, logger: console });
     expect(first.rankings).toHaveLength(0);
     expect(JSON.parse(readFileSync(outputPath, 'utf8')).previousRunDate).toBeNull();
 
     runPhase = 'second';
-    const second = await runTrendJob({ now: new Date('2026-06-17T00:00:00Z'), fetchImpl, logger: console });
+    const second = await runTrendJob({ now: new Date('2026-06-17T00:00:00Z'), commandRunner, fetchImpl, logger: console });
     expect(second.previousRunDate).toBe('2026-06-16');
     expect(second.rankings).toHaveLength(1);
     expect(second.rankings[0]).toMatchObject({
