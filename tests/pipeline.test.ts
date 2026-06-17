@@ -50,24 +50,46 @@ describe.sequential('runTrendJob', () => {
     process.env.OPENCLI_SEARCH_DELAY_MS = '0';
 
     let runPhase: 'first' | 'second' = 'first';
+    const feishuBodies: string[] = [];
     const commandRunner = {
       async run(command: string, args: string[]) {
         expect(command).toBe('opencli');
-        expect(args.slice(0, 3)).toEqual(['gh', 'search', 'repos']);
+        if (args[2] === 'open') {
+          return {
+            exitCode: 0,
+            stderr: '',
+            stdout: JSON.stringify({ url: String(args[3]), page: 'ENGINEERING' })
+          };
+        }
+
+        if (args[2] === 'wait') {
+          return {
+            exitCode: 0,
+            stderr: '',
+            stdout: 'Waited 2s'
+          };
+        }
+
+        expect(args[2]).toBe('eval');
 
         const stars = runPhase === 'first' ? 100 : 120;
         return {
           exitCode: 0,
           stderr: '',
-          stdout: JSON.stringify([
-            {
-              fullName: 'octo/ai-repo',
-              url: 'https://github.com/octo/ai-repo',
-              description: 'AI repo',
-              createdAt: '2026-06-10T00:00:00Z',
-              stargazersCount: stars
-            }
-          ])
+          stdout: JSON.stringify({
+            session: 'engineering',
+            data: JSON.stringify({
+              items: [
+                {
+                  full_name: 'octo/ai-repo',
+                  html_url: 'https://github.com/octo/ai-repo',
+                  description: 'AI repo',
+                  created_at: '2026-06-10T00:00:00Z',
+                  stargazers_count: stars
+                }
+              ]
+            })
+          })
         };
       }
     };
@@ -75,6 +97,8 @@ describe.sequential('runTrendJob', () => {
     const fetchImpl: typeof fetch = async (input, init) => {
       const url = String(input);
       if (init?.method === 'POST' && url === 'https://example.com/feishu') {
+        const body = typeof init?.body === 'string' ? init.body : '';
+        feishuBodies.push(body);
         return new Response(JSON.stringify({ ok: true }), { status: 200 });
       }
 
@@ -96,6 +120,9 @@ describe.sequential('runTrendJob', () => {
       delta: 20,
       createdAt: '2026-06-10T00:00:00Z'
     });
+    expect(feishuBodies).toHaveLength(1);
+    expect(feishuBodies[0]).toContain('octo/ai-repo');
+    expect(feishuBodies[0]).not.toContain('Errors:');
     expect(JSON.parse(readFileSync(outputPath, 'utf8')).rankings).toHaveLength(1);
     expect(JSON.parse(readFileSync(outputPath, 'utf8')).rankings[0].delta).toBe(20);
   });

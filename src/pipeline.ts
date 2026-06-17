@@ -108,14 +108,14 @@ export async function runTrendJob(options: RunTrendJobOptions = {}) {
 
     logger.log(`Fetched ${allFetched.length} repositories, stored ${currentSnapshots.length}.`);
     if (rankings.length > 0) {
-      logger.log(formatFeishuText(runDate, rankings, errors));
+      logger.log(formatFeishuText(runDate, rankings));
     } else {
       logger.log(`No ranking generated for ${runDate}.`);
     }
 
     if (runtimeConfig.feishuWebhookUrl && rankings.length > 0) {
       try {
-        await sendFeishuWebhook(runtimeConfig.feishuWebhookUrl, formatFeishuText(runDate, rankings, errors), options.fetchImpl);
+        await sendFeishuWebhook(runtimeConfig.feishuWebhookUrl, formatFeishuText(runDate, rankings), options.fetchImpl);
       } catch (error) {
         const message = error instanceof Error ? error.message : String(error);
         errors.push(`feishu: ${message}`);
