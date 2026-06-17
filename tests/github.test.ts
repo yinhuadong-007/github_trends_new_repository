@@ -11,7 +11,7 @@ describe('github search', () => {
         'https://github.com/search?q=engineering%20created%3A%3E%3D2026-05-17&type=repositories&s=best-match&o=desc&p=1'
       ])
     ).toBe(
-      'opencli browser engineering open "https://github.com/search?q=engineering%%20created%%3A%%3E%%3D2026-05-17&type=repositories&s=best-match&o=desc&p=1"'
+      'opencli browser engineering open https://github.com/search?q=engineering%20created%3A%3E%3D2026-05-17^^^&type=repositories^^^&s=best-match^^^&o=desc^^^&p=1'
     );
   });
 
