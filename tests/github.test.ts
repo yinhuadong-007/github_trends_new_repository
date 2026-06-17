@@ -2,16 +2,16 @@ import { describe, expect, it } from 'vitest';
 import { buildWindowsCommandLine, collectRepositoriesFromSearch } from '../src/github.js';
 
 describe('github search', () => {
-  it('quotes every Windows argument so github search URLs keep ampersands intact', () => {
+  it('quotes Windows arguments that need it so github search URLs keep ampersands and percents intact', () => {
     expect(
       buildWindowsCommandLine('opencli', [
         'browser',
         'engineering',
         'open',
-        'https://github.com/search?q=engineering&type=repositories&s=best-match&o=desc&p=1'
+        'https://github.com/search?q=engineering%20created%3A%3E%3D2026-05-17&type=repositories&s=best-match&o=desc&p=1'
       ])
     ).toBe(
-      'opencli "browser" "engineering" "open" "https://github.com/search?q=engineering&type=repositories&s=best-match&o=desc&p=1"'
+      'opencli browser engineering open "https://github.com/search?q=engineering%%20created%%3A%%3E%%3D2026-05-17&type=repositories&s=best-match&o=desc&p=1"'
     );
   });
 

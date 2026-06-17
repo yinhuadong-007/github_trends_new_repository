@@ -122,13 +122,13 @@ function normalizeStarsCount(value: unknown): number {
 }
 
 function quoteWindowsCommandArg(arg: string): string {
-  return `"${arg.replace(/"/g, '\\"')}"`;
+  return `"${arg.replace(/%/g, '%%').replace(/"/g, '\\"')}"`;
 }
 
 export function buildWindowsCommandLine(command: string, args: string[]): string {
   return [
     command,
-    ...args.map((arg) => quoteWindowsCommandArg(arg))
+    ...args.map((arg) => (/[\s&|<>^()"]/g.test(arg) ? quoteWindowsCommandArg(arg) : arg))
   ].join(' ');
 }
 
