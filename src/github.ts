@@ -156,8 +156,7 @@ function createDefaultRunner(): CommandRunner {
     run(command: string, args: string[]) {
       return new Promise<CommandResult>((resolve, reject) => {
         if (process.platform === 'win32') {
-          const commandLine = buildWindowsCommandLine(command, args);
-          const child = spawn('cmd.exe', ['/d', '/s', '/c', commandLine], {
+          const child = spawn(command, args, {
             windowsHide: true,
             shell: false
           });
