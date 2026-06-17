@@ -1,7 +1,20 @@
 import { describe, expect, it } from 'vitest';
-import { collectRepositoriesFromSearch } from '../src/github.js';
+import { buildWindowsCommandLine, collectRepositoriesFromSearch } from '../src/github.js';
 
 describe('github search', () => {
+  it('quotes every Windows argument so github search URLs keep ampersands intact', () => {
+    expect(
+      buildWindowsCommandLine('opencli', [
+        'browser',
+        'engineering',
+        'open',
+        'https://github.com/search?q=engineering&type=repositories&s=best-match&o=desc&p=1'
+      ])
+    ).toBe(
+      'opencli "browser" "engineering" "open" "https://github.com/search?q=engineering&type=repositories&s=best-match&o=desc&p=1"'
+    );
+  });
+
   it('collects repositories from browser engineering output and filters repositories older than 30 days', async () => {
     const calls: Array<{ command: string; args: string[] }> = [];
     const commandRunner = {

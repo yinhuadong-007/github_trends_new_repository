@@ -121,6 +121,17 @@ function normalizeStarsCount(value: unknown): number {
   return Number.isFinite(parsed) ? Math.round(parsed * multiplier) : Number.NaN;
 }
 
+function quoteWindowsCommandArg(arg: string): string {
+  return `"${arg.replace(/"/g, '\\"')}"`;
+}
+
+export function buildWindowsCommandLine(command: string, args: string[]): string {
+  return [
+    command,
+    ...args.map((arg) => quoteWindowsCommandArg(arg))
+  ].join(' ');
+}
+
 function normalizeGithubItem(item: GithubSearchApiItem, term: string, snapshotDate: string): RepoSnapshot {
   if (!item.full_name || !item.html_url || !item.created_at || typeof item.stargazers_count !== 'number') {
     throw new Error('opencli GitHub response item is missing required fields');
@@ -142,10 +153,7 @@ function createDefaultRunner(): CommandRunner {
     run(command: string, args: string[]) {
       return new Promise<CommandResult>((resolve, reject) => {
         if (process.platform === 'win32') {
-          const commandLine = [
-            command,
-            ...args.map((arg) => (/[\s"]/g.test(arg) ? `"${arg.replace(/"/g, '\\"')}"` : arg))
-          ].join(' ');
+          const commandLine = buildWindowsCommandLine(command, args);
           const child = spawn('cmd.exe', ['/d', '/s', '/c', commandLine], {
             windowsHide: true,
             shell: false
