@@ -1,8 +1,8 @@
 # github-trending
 
-GitHub AI 词根星数趋势工具。
+GitHub AI 词根趋势工具。
 
-## 流程图
+## 流程
 
 ```mermaid
 flowchart TD
@@ -19,13 +19,36 @@ flowchart TD
     J --> K[按日期+时间写 JSON 报告]
 ```
 
-## 运行
+## 启动命令
 
-```bash
-npm install
-npm run start -- init
-npm run start -- run
-```
+### `npm run start -- init`
+
+初始化默认配置文件：
+
+- `.env.example`
+- 运行目录所需的基础目录
+
+### `npm run start -- run`
+
+执行一次完整抓取并生成一份 JSON 报告。
+
+- 默认命令
+- 如果不显式传子命令，`npm run start` 也会等价于 `run`
+
+### `npm run start -- watch`
+
+持续运行模式。
+
+- 启动后先执行一次
+- 然后按 `WATCH_INTERVAL_MINUTES` 的间隔重复执行
+- 默认间隔是 `1440` 分钟，也就是 24 小时
+
+### `npm run dev`
+
+开发模式。
+
+- 使用 `tsx watch src/cli.ts`
+- 适合本地修改代码时自动重启 CLI
 
 ## 配置
 
@@ -34,6 +57,7 @@ npm run start -- run
 - `OPENCLI_COMMAND`：`opencli` 可执行文件名或路径，默认 `opencli`
 - `OPENCLI_SEARCH_LIMIT`：每个词根最多保留的新增结果数，默认 `1000`
 - `OPENCLI_SEARCH_DELAY_MS`：词根之间的延迟，默认 `2000`
+- `WATCH_INTERVAL_MINUTES`：`watch` 模式的执行间隔，默认 `1440`
 - `DATABASE_URL`：SQLite 数据库路径
 - `OUTPUT_PATH`：输出目录的基准路径，实际报告会写成同目录下的 `YYYY-MM-DD-HH-mm-ss.json`
 - `ROOT_TERMS_PATH`：词根配置文件路径
