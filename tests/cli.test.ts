@@ -1,9 +1,16 @@
 import { describe, expect, it } from 'vitest';
+import fs from 'node:fs';
 import { getNextDailyRunTime, startDailyMode } from '../src/cli.js';
 import type { RunTrendJobOptions } from '../src/pipeline.js';
 import type { TrendRunReport } from '../src/types.js';
 
 describe('cli daily mode', () => {
+  it('does not force a zero exit on the success path', () => {
+    const source = fs.readFileSync(new URL('../src/cli.ts', import.meta.url), 'utf8');
+
+    expect(source).not.toContain('process.exit(0);');
+  });
+
   it('schedules the next run for tomorrow at 10:00', () => {
     const base = new Date('2026-06-18T09:15:00+08:00');
     const next = getNextDailyRunTime(base);

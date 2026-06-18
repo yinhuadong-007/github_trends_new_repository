@@ -63,7 +63,6 @@ async function main() {
   if (command === 'init') {
     await writeDefaultProjectFiles();
     LogHelper.log('Initialized default project files.');
-    process.exit(0);
     return;
   }
 
@@ -90,7 +89,6 @@ async function main() {
   }
 
   await runTrendJob({ now });
-  process.exit(0);
 }
 
 main().catch((error) => {
