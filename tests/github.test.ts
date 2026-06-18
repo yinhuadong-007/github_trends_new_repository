@@ -1,3 +1,4 @@
+import fs from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { buildWindowsCommandLine, collectRepositoriesFromSearch } from '../src/github.js';
 
@@ -13,6 +14,14 @@ describe('github search', () => {
     ).toBe(
       'opencli browser engineering open https://github.com/search?q=engineering%20created%3A%3E%3D2026-05-17^^^&type=repositories^^^&s=best-match^^^&o=desc^^^&p=1'
     );
+  });
+
+  it('uses one Windows command builder so runtime behavior matches the URL escaping test', () => {
+    const source = fs.readFileSync(new URL('../src/github.ts', import.meta.url), 'utf8');
+
+    expect(source).toContain('const cmdLine = buildWindowsCommandLine(command, args);');
+    expect(source).not.toContain('function buildWindowsCmdLine');
+    expect(source).not.toContain('function escapeWindowsCmdArg');
   });
 
   it('collects repositories from browser engineering output and filters repositories older than 30 days', async () => {

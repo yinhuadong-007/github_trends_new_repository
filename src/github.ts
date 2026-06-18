@@ -155,39 +155,17 @@ function createDefaultRunner(): CommandRunner {
   return {
     run(command: string, args: string[]) {
       return new Promise<CommandResult>((resolve, reject) => {
+        let child;
         if (process.platform === 'win32') {
-          const child = spawn(command, args, {
+          const cmdLine = buildWindowsCommandLine(command, args);
+          child = spawn('cmd.exe', ['/d', '/s', '/c', cmdLine], {
             windowsHide: true,
             shell: false
           });
-
-          let stdout = '';
-          let stderr = '';
-
-          child.stdout.setEncoding('utf8');
-          child.stderr.setEncoding('utf8');
-
-          child.stdout.on('data', (chunk) => {
-            stdout += chunk;
-          });
-
-          child.stderr.on('data', (chunk) => {
-            stderr += chunk;
-          });
-
-          child.on('error', reject);
-          child.on('close', (code) => {
-            resolve({
-              stdout,
-              stderr,
-              exitCode: code ?? 1
-            });
-          });
-
-          return;
+        } else {
+          child = spawn(command, args, { windowsHide: true, shell: false });
         }
 
-        const child = spawn(command, args, { windowsHide: true, shell: false });
         let stdout = '';
         let stderr = '';
 
