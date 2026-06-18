@@ -159,8 +159,10 @@ describe.sequential('runTrendJob', () => {
     expect(JSON.parse(readFileSync(firstOutputFile, 'utf8'))).not.toHaveProperty('rankings');
     expect(feishuBodies).toHaveLength(1);
     const firstFeishu = JSON.parse(feishuBodies[0]) as { content?: { text?: string } };
-    expect(firstFeishu.content?.text).toContain('GitHub trending report: 2026-06-16');
-    expect(firstFeishu.content?.text).toContain(firstOutputFile);
+    expect(JSON.parse(firstFeishu.content?.text ?? '')).toMatchObject({
+      totalNewRepositories: 0,
+      repositories: []
+    });
 
     runPhase = 'second';
     const second = await runTrendJob({
@@ -193,8 +195,14 @@ describe.sequential('runTrendJob', () => {
     expect(JSON.parse(readFileSync(secondOutputFile, 'utf8'))).not.toHaveProperty('rankings');
     expect(feishuBodies).toHaveLength(2);
     const secondFeishu = JSON.parse(feishuBodies[1]) as { content?: { text?: string } };
-    expect(secondFeishu.content?.text).toContain('GitHub trending report: 2026-06-17');
-    expect(secondFeishu.content?.text).toContain(secondOutputFile);
+    expect(JSON.parse(secondFeishu.content?.text ?? '')).toMatchObject({
+      totalNewRepositories: 1,
+      repositories: [
+        {
+          fullName: 'octo/ai-repo-three'
+        }
+      ]
+    });
     expect(readdirSync(dir).filter((name) => /^\d{4}-\d{2}-\d{2}-\d{2}-\d{2}-\d{2}\.json$/.test(name))).toEqual([
       '2026-06-16-08-09-10.json',
       '2026-06-17-08-09-10.json'
