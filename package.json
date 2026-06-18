@@ -5,6 +5,7 @@
   "type": "module",
   "scripts": {
     "dev": "tsx watch src/cli.ts",
+    "daily": "tsx src/cli.ts daily",
     "start": "tsx src/cli.ts",
     "test": "vitest run",
     "test:watch": "vitest",

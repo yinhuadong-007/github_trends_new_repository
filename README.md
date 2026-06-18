@@ -43,6 +43,16 @@ flowchart TD
 - 然后按 `WATCH_INTERVAL_MINUTES` 的间隔重复执行
 - 默认间隔是 `1440` 分钟，也就是 24 小时
 
+### `npm run daily`
+
+每日定时模式。
+
+- 启动后立即执行一次
+- 然后从次日起每天早上 `10:00` 再执行一次
+- 适合长期常驻运行
+
+也可以显式使用 `npm run start -- daily`，效果相同。
+
 ### `npm run dev`
 
 开发模式。
