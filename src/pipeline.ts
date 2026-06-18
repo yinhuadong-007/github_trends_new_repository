@@ -5,6 +5,7 @@ import { TrendDatabase } from './db.js';
 import { computeTopRepositories } from './scoring.js';
 import { formatFeishuText, sendFeishuWebhook } from './notify.js';
 import { ensureDirectories, loadRootTerms, loadScoringConfig, loadRuntimeConfig } from './config.js';
+import { LogHelper } from './utils/LogHelper.js';
 import { CommandRunner, RankedRepository, RepoSnapshot } from './types.js';
 
 function toDateString(date: Date): string {
@@ -37,7 +38,7 @@ export interface RunTrendJobOptions {
 
 export async function runTrendJob(options: RunTrendJobOptions = {}) {
   const now = options.now ?? new Date();
-  const logger = options.logger ?? console;
+  const logger = options.logger ?? LogHelper;
   const runtimeConfig = loadRuntimeConfig();
   const rootTerms = await loadRootTerms(runtimeConfig.rootTermsPath);
   const scoring = await loadScoringConfig(runtimeConfig.scoringPath);

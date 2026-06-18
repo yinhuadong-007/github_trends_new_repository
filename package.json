@@ -12,6 +12,7 @@
     "check": "tsc -p tsconfig.json --noEmit"
   },
   "dependencies": {
+    "@midwayjs/logger": "^4.0.1",
     "zod": "^3.24.4"
   },
   "devDependencies": {

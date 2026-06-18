@@ -1,5 +1,6 @@
 import { writeDefaultProjectFiles } from './config.js';
 import { runTrendJob } from './pipeline.js';
+import { LogHelper } from './utils/LogHelper.js';
 
 function parseRunDate(): Date | undefined {
   const value = process.env.RUN_DATE;
@@ -21,7 +22,7 @@ async function main() {
 
   if (command === 'init') {
     await writeDefaultProjectFiles();
-    console.log('Initialized default project files.');
+    LogHelper.log('Initialized default project files.');
     process.exit(0);
     return;
   }
@@ -48,6 +49,6 @@ async function main() {
 }
 
 main().catch((error) => {
-  console.error(error instanceof Error ? error.stack ?? error.message : String(error));
+  LogHelper.error('CLI failed', error instanceof Error ? error.stack ?? error.message : String(error));
   process.exit(1);
 });
