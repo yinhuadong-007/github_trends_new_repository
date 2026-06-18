@@ -137,7 +137,7 @@ describe('github search', () => {
       }
     }
 
-    expect(calls.map((call) => call.args[2])).toEqual(['open', 'wait', 'eval']);
+    expect(calls.map((call) => call.args[2])).toEqual(['open', 'wait', 'eval', 'eval']);
     expect(calls[0].command).toBe('opencli');
     expect(calls[0].args.slice(0, 3)).toEqual(['browser', 'engineering', 'open']);
     expect(calls[0].args[3]).toContain('https://github.com/search?');
@@ -145,8 +145,9 @@ describe('github search', () => {
     expect(calls[2].args[3]).toContain('"Authorization":"Bearer ghp_dummytoken"');
     expect(calls[2].args[3]).not.toContain('stars%3A800..10000');
     expect(calls[2].args[3]).toContain('created%3A%3E%3D2026-05-17');
-    expect(result).toHaveLength(1);
-    expect(result[0]).toMatchObject({
+    expect(result.totalFetched).toBe(1);
+    expect(result.repositories).toHaveLength(1);
+    expect(result.repositories[0]).toMatchObject({
       fullName: 'a/keep-me',
       link: 'https://github.com/a/keep-me',
       stargazersCount: 100,
@@ -155,5 +156,80 @@ describe('github search', () => {
       term: 'ai',
       snapshotDate: '2026-06-16'
     });
+  });
+
+  it('only returns repositories that are not already in the keyword baseline and stops after two pages', async () => {
+    const calls: Array<{ command: string; args: string[] }> = [];
+    const page1 = [
+      {
+        full_name: 'a/already-seen',
+        html_url: 'https://github.com/a/already-seen',
+        description: 'seen',
+        created_at: '2026-06-01T00:00:00Z',
+        stargazers_count: 100
+      },
+      {
+        full_name: 'a/new-one',
+        html_url: 'https://github.com/a/new-one',
+        description: 'new',
+        created_at: '2026-06-02T00:00:00Z',
+        stargazers_count: 90
+      }
+    ];
+    const page2 = [
+      {
+        full_name: 'a/page-two-only',
+        html_url: 'https://github.com/a/page-two-only',
+        description: 'page two',
+        created_at: '2026-06-03T00:00:00Z',
+        stargazers_count: 80
+      }
+    ];
+
+    const commandRunner = {
+      async run(command: string, args: string[]) {
+        calls.push({ command, args });
+
+        if (args[2] === 'open') {
+          return {
+            exitCode: 0,
+            stderr: '',
+            stdout: JSON.stringify({ url: String(args[3]), page: 'ENGINEERING' })
+          };
+        }
+
+        if (args[2] === 'wait') {
+          return {
+            exitCode: 0,
+            stderr: '',
+            stdout: 'Waited 2s'
+          };
+        }
+
+        const page = String(args[3]).includes('page=2') ? page2 : page1;
+        return {
+          exitCode: 0,
+          stderr: '',
+          stdout: JSON.stringify({
+            session: 'engineering',
+            data: JSON.stringify({ items: page })
+          })
+        };
+      }
+    };
+
+    const result = await collectRepositoriesFromSearch('ai', {
+      commandRunner,
+      createdAfter: new Date('2026-05-17T00:00:00Z'),
+      snapshotDate: '2026-06-16',
+      openCliCommand: 'opencli',
+      searchLimit: 1000,
+      baselineRepositoryNames: new Set(['a/already-seen'])
+    });
+
+    expect(calls.filter((call) => call.args[2] === 'eval')).toHaveLength(2);
+    expect(calls.some((call) => call.args[3].includes('page=3'))).toBe(false);
+    expect(result.totalFetched).toBe(3);
+    expect(result.repositories.map((repo) => repo.fullName)).toEqual(['a/new-one', 'a/page-two-only']);
   });
 });

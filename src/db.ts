@@ -19,6 +19,15 @@ CREATE TABLE IF NOT EXISTS repo_snapshots (
 CREATE INDEX IF NOT EXISTS idx_repo_snapshots_date ON repo_snapshots(snapshot_date);
 CREATE INDEX IF NOT EXISTS idx_repo_snapshots_full_name ON repo_snapshots(full_name);
 
+CREATE TABLE IF NOT EXISTS keyword_baselines (
+  term TEXT NOT NULL,
+  full_name TEXT NOT NULL,
+  recorded_at TEXT NOT NULL,
+  PRIMARY KEY(term, full_name)
+);
+
+CREATE INDEX IF NOT EXISTS idx_keyword_baselines_term ON keyword_baselines(term);
+
 CREATE TABLE IF NOT EXISTS repo_rankings (
   id INTEGER PRIMARY KEY AUTOINCREMENT,
   run_date TEXT NOT NULL,
@@ -85,6 +94,47 @@ export class TrendDatabase {
           createdAt: row.createdAt,
           stargazersCount: row.stargazersCount,
           term: row.term
+        });
+      }
+      this.db.exec('COMMIT');
+    } catch (error) {
+      this.db.exec('ROLLBACK');
+      throw error;
+    }
+  }
+
+  hasKeywordBaseline(term: string): boolean {
+    const row = this.db
+      .prepare(`SELECT 1 AS found FROM keyword_baselines WHERE term = ? LIMIT 1`)
+      .get(term) as Record<string, unknown> | undefined;
+    return Boolean(row);
+  }
+
+  listKeywordBaselineNames(term: string): Set<string> {
+    const rows = this.db
+      .prepare(`SELECT full_name FROM keyword_baselines WHERE term = ?`)
+      .all(term) as Record<string, unknown>[];
+    return new Set(rows.map((row) => String(row.full_name)));
+  }
+
+  insertKeywordBaselineNames(term: string, fullNames: string[], recordedAt: string) {
+    if (fullNames.length === 0) {
+      return;
+    }
+
+    const statement = this.db.prepare(
+      `INSERT INTO keyword_baselines (term, full_name, recorded_at)
+       VALUES (@term, @fullName, @recordedAt)
+       ON CONFLICT(term, full_name) DO NOTHING`
+    );
+
+    this.db.exec('BEGIN');
+    try {
+      for (const fullName of fullNames) {
+        statement.run({
+          term,
+          fullName,
+          recordedAt
         });
       }
       this.db.exec('COMMIT');

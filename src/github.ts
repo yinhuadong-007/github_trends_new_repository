@@ -1,6 +1,6 @@
 import { spawn } from 'node:child_process';
 import path from 'node:path';
-import { CommandRunner, CollectRepositoriesOptions, CommandResult, RepoSnapshot } from './types.js';
+import { CommandRunner, CollectRepositoriesOptions, CollectRepositoriesResult, CommandResult, RepoSnapshot } from './types.js';
 
 interface BrowserEvalEnvelope {
   data?: string;
@@ -18,7 +18,7 @@ interface GithubSearchApiItem {
 const BROWSER_SESSION_NAME = 'engineering';
 const BROWSER_OPEN_WAIT_SECONDS = 2;
 const GITHUB_SEARCH_PAGE_SIZE = 100;
-const GITHUB_SEARCH_MAX_PAGES = 10;
+const GITHUB_SEARCH_MAX_PAGES = 2;
 
 function extractJsonValue(text: string): string {
   const trimmed = text.trim();
@@ -302,20 +302,21 @@ function buildEvalBrowserArgs(url: string): string[] {
 export async function collectRepositoriesFromSearch(
   term: string,
   options: CollectRepositoriesOptions
-): Promise<RepoSnapshot[]> {
+): Promise<CollectRepositoriesResult> {
   const runner = options.commandRunner ?? createDefaultRunner();
   const command = options.openCliCommand ?? 'opencli';
-  const limit = options.searchLimit ?? 1000;
+  const limit = options.searchLimit ?? GITHUB_SEARCH_PAGE_SIZE * GITHUB_SEARCH_MAX_PAGES;
   const snapshotDate = options.snapshotDate ?? new Date().toISOString().slice(0, 10);
   const cutoff = options.createdAfter.getTime();
   const repositories: RepoSnapshot[] = [];
+  let totalFetched = 0;
   const seen = new Set<string>();
-  const maxPages = Math.min(GITHUB_SEARCH_MAX_PAGES, Math.max(1, Math.ceil(limit / GITHUB_SEARCH_PAGE_SIZE)));
+  const baselineRepositoryNames = options.baselineRepositoryNames ?? new Set<string>();
 
   await runBrowserCommand(runner, command, buildOpenBrowserArgs(buildSearchUrl(term, options.createdAfter, 1)));
   await runBrowserCommand(runner, command, buildWaitBrowserArgs(BROWSER_OPEN_WAIT_SECONDS));
 
-  for (let page = 1; page <= maxPages && repositories.length < limit; page += 1) {
+  for (let page = 1; page <= GITHUB_SEARCH_MAX_PAGES && repositories.length < limit; page += 1) {
     const result = await runBrowserCommand(runner, command, buildEvalBrowserArgs(buildSearchApiUrl(term, options.createdAfter, page)));
     const payload = parseBrowserEvalOutput(result.stdout);
     const items = Array.isArray(payload)
@@ -323,10 +324,6 @@ export async function collectRepositoriesFromSearch(
       : Array.isArray((payload as { items?: unknown }).items)
         ? (payload as { items: unknown[] }).items
         : [];
-
-    if (items.length === 0) {
-      break;
-    }
 
     for (const item of items) {
       const repo = item as Record<string, unknown>;
@@ -360,6 +357,10 @@ export async function collectRepositoriesFromSearch(
       }
 
       seen.add(fullName);
+      totalFetched += 1;
+      if (baselineRepositoryNames.has(fullName)) {
+        continue;
+      }
       repositories.push(
         normalizeGithubItem(
           {
@@ -378,11 +379,10 @@ export async function collectRepositoriesFromSearch(
         break;
       }
     }
-
-    if (items.length < GITHUB_SEARCH_PAGE_SIZE) {
-      break;
-    }
   }
 
-  return repositories;
+  return {
+    repositories,
+    totalFetched
+  };
 }

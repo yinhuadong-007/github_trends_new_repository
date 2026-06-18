@@ -32,6 +32,24 @@ export interface CollectRepositoriesOptions {
   openCliCommand?: string;
   searchLimit?: number;
   commandRunner?: CommandRunner;
+  baselineRepositoryNames?: Set<string>;
+}
+
+export interface CollectRepositoriesResult {
+  repositories: RepoSnapshot[];
+  totalFetched: number;
+}
+
+export interface TrendRunReport {
+  runDate: string;
+  runTimestamp: string;
+  outputFile: string;
+  rootTerms: string[];
+  totalFetched: number;
+  totalNewRepositories: number;
+  repositories: RepoSnapshot[];
+  seededTerms: string[];
+  errors: string[];
 }
 
 export interface RuntimeConfig {

@@ -1,4 +1,4 @@
-import { mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
@@ -30,7 +30,7 @@ describe.sequential('runTrendJob', () => {
     restoreEnv();
   });
 
-  it('builds an initial snapshot and then a ranked report on the next day', async () => {
+  it('seeds the keyword baseline on the first run and writes timestamped json reports', async () => {
     const dir = mkdtempSync(path.join(os.tmpdir(), 'github-trending-pipeline-'));
     const dbPath = path.join(dir, 'trend.sqlite');
     const outputPath = path.join(dir, 'latest.json');
@@ -50,16 +50,11 @@ describe.sequential('runTrendJob', () => {
     process.env.OPENCLI_SEARCH_DELAY_MS = '0';
 
     let runPhase: 'first' | 'second' = 'first';
-    const feishuBodies: string[] = [];
     const logs: string[] = [];
-    const logger = {
-      log: (...args: string[]) => logs.push(args.join(' ')),
-      warn: (...args: string[]) => logs.push(`WARN ${args.join(' ')}`),
-      error: (...args: string[]) => logs.push(`ERR ${args.join(' ')}`)
-    };
     const commandRunner = {
       async run(command: string, args: string[]) {
         expect(command).toBe('opencli');
+
         if (args[2] === 'open') {
           return {
             exitCode: 0,
@@ -78,23 +73,74 @@ describe.sequential('runTrendJob', () => {
 
         expect(args[2]).toBe('eval');
 
-        const stars = runPhase === 'first' ? 100 : 120;
+        const page1Items = runPhase === 'first'
+          ? [
+              {
+                full_name: 'octo/ai-repo',
+                html_url: 'https://github.com/octo/ai-repo',
+                description: 'AI repo',
+                created_at: '2026-06-10T00:00:00Z',
+                stargazers_count: 100
+              },
+              {
+                full_name: 'octo/ai-repo-two',
+                html_url: 'https://github.com/octo/ai-repo-two',
+                description: 'AI repo two',
+                created_at: '2026-06-09T00:00:00Z',
+                stargazers_count: 95
+              }
+            ]
+          : [
+              {
+                full_name: 'octo/ai-repo',
+                html_url: 'https://github.com/octo/ai-repo',
+                description: 'AI repo',
+                created_at: '2026-06-10T00:00:00Z',
+                stargazers_count: 120
+              },
+              {
+                full_name: 'octo/ai-repo-two',
+                html_url: 'https://github.com/octo/ai-repo-two',
+                description: 'AI repo two',
+                created_at: '2026-06-09T00:00:00Z',
+                stargazers_count: 100
+              },
+              {
+                full_name: 'octo/ai-repo-three',
+                html_url: 'https://github.com/octo/ai-repo-three',
+                description: 'AI repo three',
+                created_at: '2026-06-08T00:00:00Z',
+                stargazers_count: 80
+              }
+            ];
+
+        const page2Items = runPhase === 'first'
+          ? [
+              {
+                full_name: 'octo/ai-repo-three',
+                html_url: 'https://github.com/octo/ai-repo-three',
+                description: 'AI repo three',
+                created_at: '2026-06-08T00:00:00Z',
+                stargazers_count: 88
+              }
+            ]
+          : [
+              {
+                full_name: 'octo/ai-repo-four',
+                html_url: 'https://github.com/octo/ai-repo-four',
+                description: 'AI repo four',
+                created_at: '2026-06-07T00:00:00Z',
+                stargazers_count: 70
+              }
+            ];
+
+        const payload = String(args[3]).includes('page=2') ? page2Items : page1Items;
         return {
           exitCode: 0,
           stderr: '',
           stdout: JSON.stringify({
             session: 'engineering',
-            data: JSON.stringify({
-              items: [
-                {
-                  full_name: 'octo/ai-repo',
-                  html_url: 'https://github.com/octo/ai-repo',
-                  description: 'AI repo',
-                  created_at: '2026-06-10T00:00:00Z',
-                  stargazers_count: stars
-                }
-              ]
-            })
+            data: JSON.stringify({ items: payload })
           })
         };
       }
@@ -103,34 +149,71 @@ describe.sequential('runTrendJob', () => {
     const fetchImpl: typeof fetch = async (input, init) => {
       const url = String(input);
       if (init?.method === 'POST' && url === 'https://example.com/feishu') {
-        const body = typeof init?.body === 'string' ? init.body : '';
-        feishuBodies.push(body);
-        return new Response(JSON.stringify({ ok: true }), { status: 200 });
+        throw new Error('Feishu webhook should not be called when ranking is removed');
       }
 
       throw new Error(`Unexpected request: ${url}`);
     };
 
+    const logger = {
+      log: (...args: string[]) => logs.push(args.join(' ')),
+      warn: (...args: string[]) => logs.push(`WARN ${args.join(' ')}`),
+      error: (...args: string[]) => logs.push(`ERR ${args.join(' ')}`)
+    };
+
     runPhase = 'first';
-    const first = await runTrendJob({ now: new Date('2026-06-16T00:00:00Z'), commandRunner, fetchImpl, logger });
-    expect(first.rankings).toHaveLength(0);
-    expect(JSON.parse(readFileSync(outputPath, 'utf8')).previousRunDate).toBeNull();
+    const first = await runTrendJob({
+      now: new Date('2026-06-16T08:09:10Z'),
+      commandRunner,
+      fetchImpl,
+      logger
+    });
+
+    const firstOutputFile = path.join(dir, '2026-06-16-08-09-10.json');
+    expect(first.repositories).toHaveLength(0);
+    expect(first.outputFile).toBe(firstOutputFile);
+    expect(JSON.parse(readFileSync(firstOutputFile, 'utf8'))).toMatchObject({
+      runDate: '2026-06-16',
+      runTimestamp: '2026-06-16-08-09-10',
+      totalFetched: 3,
+      totalNewRepositories: 0,
+      repositories: []
+    });
+    expect(JSON.parse(readFileSync(firstOutputFile, 'utf8'))).not.toHaveProperty('rankings');
 
     runPhase = 'second';
-    const second = await runTrendJob({ now: new Date('2026-06-17T00:00:00Z'), commandRunner, fetchImpl, logger });
-    expect(second.previousRunDate).toBe('2026-06-16');
-    expect(second.rankings).toHaveLength(1);
-    expect(second.rankings[0]).toMatchObject({
-      fullName: 'octo/ai-repo',
-      link: 'https://github.com/octo/ai-repo',
-      delta: 20,
-      createdAt: '2026-06-10T00:00:00Z'
+    const second = await runTrendJob({
+      now: new Date('2026-06-17T08:09:10Z'),
+      commandRunner,
+      fetchImpl,
+      logger
     });
-    expect(feishuBodies).toHaveLength(1);
-    expect(feishuBodies[0]).toContain('octo/ai-repo');
-    expect(feishuBodies[0]).not.toContain('Errors:');
-    expect(JSON.parse(readFileSync(outputPath, 'utf8')).rankings).toHaveLength(1);
-    expect(JSON.parse(readFileSync(outputPath, 'utf8')).rankings[0].delta).toBe(20);
+
+    const secondOutputFile = path.join(dir, '2026-06-17-08-09-10.json');
+    expect(second.outputFile).toBe(secondOutputFile);
+    expect(second.repositories).toHaveLength(1);
+    expect(second.repositories[0]).toMatchObject({
+      fullName: 'octo/ai-repo-four',
+      link: 'https://github.com/octo/ai-repo-four',
+      createdAt: '2026-06-07T00:00:00Z',
+      term: 'ai'
+    });
+    expect(JSON.parse(readFileSync(secondOutputFile, 'utf8'))).toMatchObject({
+      runDate: '2026-06-17',
+      runTimestamp: '2026-06-17-08-09-10',
+      totalFetched: 4,
+      totalNewRepositories: 1,
+      repositories: [
+        {
+          fullName: 'octo/ai-repo-four'
+        }
+      ]
+    });
+    expect(JSON.parse(readFileSync(secondOutputFile, 'utf8'))).not.toHaveProperty('rankings');
+    expect(readdirSync(dir).filter((name) => /^\d{4}-\d{2}-\d{2}-\d{2}-\d{2}-\d{2}\.json$/.test(name))).toEqual([
+      '2026-06-16-08-09-10.json',
+      '2026-06-17-08-09-10.json'
+    ]);
     expect(logs.some((line) => line.includes('Starting 1/1 ai'))).toBe(true);
     expect(logs.some((line) => line.includes('Finished 1/1 ai'))).toBe(true);
   });
