@@ -284,7 +284,18 @@ function buildWaitBrowserArgs(seconds: number): string[] {
 
 function buildEvalBrowserArgs(url: string): string[] {
   const escapedUrl = url.replace(/\\/g, '\\\\').replace(/'/g, "\\'");
-  const script = `(async function(){ const response = await fetch('${escapedUrl}'); if (!response.ok) { throw new Error(\`GitHub search API failed with \${response.status} \${response.statusText}\`); } const payload = await response.json(); return JSON.stringify(payload); })()`;
+  const githubToken = process.env.GITHUB_TOKEN || process.env.GH_TOKEN;
+  const headers = githubToken
+    ? {
+        Accept: 'application/vnd.github+json',
+        Authorization: `Bearer ${githubToken}`,
+        'X-GitHub-Api-Version': '2022-11-28'
+      }
+    : {
+        Accept: 'application/vnd.github+json',
+        'X-GitHub-Api-Version': '2022-11-28'
+      };
+  const script = `(async function(){ const response = await fetch('${escapedUrl}', { headers: ${JSON.stringify(headers)} }); if (!response.ok) { throw new Error(\`GitHub search API failed with \${response.status} \${response.statusText}\`); } const payload = await response.json(); return JSON.stringify(payload); })()`;
   return ['browser', BROWSER_SESSION_NAME, 'eval', script];
 }
 
