@@ -110,34 +110,12 @@ describe.sequential('runTrendJob', () => {
                 stargazers_count: 80
               }
             ];
-
-        const page2Items = runPhase === 'first'
-          ? [
-              {
-                full_name: 'octo/ai-repo-three',
-                html_url: 'https://github.com/octo/ai-repo-three',
-                description: 'AI repo three',
-                created_at: '2026-06-08T00:00:00Z',
-                stargazers_count: 88
-              }
-            ]
-          : [
-              {
-                full_name: 'octo/ai-repo-four',
-                html_url: 'https://github.com/octo/ai-repo-four',
-                description: 'AI repo four',
-                created_at: '2026-06-07T00:00:00Z',
-                stargazers_count: 70
-              }
-            ];
-
-        const payload = String(args[3]).includes('page=2') ? page2Items : page1Items;
         return {
           exitCode: 0,
           stderr: '',
           stdout: JSON.stringify({
             session: 'engineering',
-            data: JSON.stringify({ items: payload })
+            data: JSON.stringify({ items: page1Items })
           })
         };
       }
@@ -174,7 +152,7 @@ describe.sequential('runTrendJob', () => {
     expect(JSON.parse(readFileSync(firstOutputFile, 'utf8'))).toMatchObject({
       runDate: '2026-06-16',
       runTimestamp: '2026-06-16-08-09-10',
-      totalFetched: 3,
+      totalFetched: 2,
       totalNewRepositories: 0,
       repositories: []
     });
@@ -196,19 +174,19 @@ describe.sequential('runTrendJob', () => {
     expect(second.outputFile).toBe(secondOutputFile);
     expect(second.repositories).toHaveLength(1);
     expect(second.repositories[0]).toMatchObject({
-      fullName: 'octo/ai-repo-four',
-      link: 'https://github.com/octo/ai-repo-four',
-      createdAt: '2026-06-07T00:00:00Z',
+      fullName: 'octo/ai-repo-three',
+      link: 'https://github.com/octo/ai-repo-three',
+      createdAt: '2026-06-08T00:00:00Z',
       term: 'ai'
     });
     expect(JSON.parse(readFileSync(secondOutputFile, 'utf8'))).toMatchObject({
       runDate: '2026-06-17',
       runTimestamp: '2026-06-17-08-09-10',
-      totalFetched: 4,
+      totalFetched: 3,
       totalNewRepositories: 1,
       repositories: [
         {
-          fullName: 'octo/ai-repo-four'
+          fullName: 'octo/ai-repo-three'
         }
       ]
     });

@@ -30,7 +30,7 @@ describe('github search', () => {
       return;
     }
 
-    const apiUrl = 'https://api.github.com/search/repositories?q=ai%20created%3A%3E%3D2026-05-17&sort=stars&order=desc&per_page=100&page=1';
+    const apiUrl = 'https://api.github.com/search/repositories?q=ai%20created%3A%3E%3D2026-05-17&sort=stars&order=desc&per_page=20&page=1';
     const script = `(async function(){ const response = await fetch('${apiUrl}'); return response.ok; })()`;
     const result = spawnSync(process.execPath, [
       '-e',
@@ -137,7 +137,7 @@ describe('github search', () => {
       }
     }
 
-    expect(calls.map((call) => call.args[2])).toEqual(['open', 'wait', 'eval', 'eval']);
+    expect(calls.map((call) => call.args[2])).toEqual(['open', 'wait', 'eval']);
     expect(calls[0].command).toBe('opencli');
     expect(calls[0].args.slice(0, 3)).toEqual(['browser', 'engineering', 'open']);
     expect(calls[0].args[3]).toContain('https://github.com/search?');
@@ -158,7 +158,7 @@ describe('github search', () => {
     });
   });
 
-  it('only returns repositories that are not already in the keyword baseline and stops after two pages', async () => {
+  it('only returns repositories that are not already in the keyword baseline and stops after one page', async () => {
     const calls: Array<{ command: string; args: string[] }> = [];
     const page1 = [
       {
@@ -176,16 +176,6 @@ describe('github search', () => {
         stargazers_count: 90
       }
     ];
-    const page2 = [
-      {
-        full_name: 'a/page-two-only',
-        html_url: 'https://github.com/a/page-two-only',
-        description: 'page two',
-        created_at: '2026-06-03T00:00:00Z',
-        stargazers_count: 80
-      }
-    ];
-
     const commandRunner = {
       async run(command: string, args: string[]) {
         calls.push({ command, args });
@@ -206,13 +196,12 @@ describe('github search', () => {
           };
         }
 
-        const page = String(args[3]).includes('page=2') ? page2 : page1;
         return {
           exitCode: 0,
           stderr: '',
           stdout: JSON.stringify({
             session: 'engineering',
-            data: JSON.stringify({ items: page })
+            data: JSON.stringify({ items: page1 })
           })
         };
       }
@@ -227,9 +216,9 @@ describe('github search', () => {
       baselineRepositoryNames: new Set(['a/already-seen'])
     });
 
-    expect(calls.filter((call) => call.args[2] === 'eval')).toHaveLength(2);
+    expect(calls.filter((call) => call.args[2] === 'eval')).toHaveLength(1);
     expect(calls.some((call) => call.args[3].includes('page=3'))).toBe(false);
-    expect(result.totalFetched).toBe(3);
-    expect(result.repositories.map((repo) => repo.fullName)).toEqual(['a/new-one', 'a/page-two-only']);
+    expect(result.totalFetched).toBe(2);
+    expect(result.repositories.map((repo) => repo.fullName)).toEqual(['a/new-one']);
   });
 });

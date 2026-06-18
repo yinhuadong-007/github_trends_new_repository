@@ -7,7 +7,7 @@ GitHub AI 词根星数趋势工具。
 ```mermaid
 flowchart TD
     A[读取配置<br/>root terms / .env] --> B[通过 opencli 搜索 GitHub 仓库]
-    B --> C[每个词根只抓前 2 页]
+    B --> C[每个词根只抓 1 页<br/>每页 20 条]
     C --> D[提取仓库字段<br/>url / stargazers_count / description / created_at]
     D --> E{是否在 30 天内且未见过}
     E -- 否 --> F[丢弃该仓库]

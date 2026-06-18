@@ -17,8 +17,8 @@ interface GithubSearchApiItem {
 
 const BROWSER_SESSION_NAME = 'engineering';
 const BROWSER_OPEN_WAIT_SECONDS = 2;
-const GITHUB_SEARCH_PAGE_SIZE = 100;
-const GITHUB_SEARCH_MAX_PAGES = 2;
+const GITHUB_SEARCH_PAGE_SIZE = 20;
+const GITHUB_SEARCH_MAX_PAGES = 1;
 
 function extractJsonValue(text: string): string {
   const trimmed = text.trim();
@@ -305,7 +305,7 @@ export async function collectRepositoriesFromSearch(
 ): Promise<CollectRepositoriesResult> {
   const runner = options.commandRunner ?? createDefaultRunner();
   const command = options.openCliCommand ?? 'opencli';
-  const limit = options.searchLimit ?? GITHUB_SEARCH_PAGE_SIZE * GITHUB_SEARCH_MAX_PAGES;
+  const limit = Math.min(options.searchLimit ?? GITHUB_SEARCH_PAGE_SIZE, GITHUB_SEARCH_PAGE_SIZE);
   const snapshotDate = options.snapshotDate ?? new Date().toISOString().slice(0, 10);
   const cutoff = options.createdAfter.getTime();
   const repositories: RepoSnapshot[] = [];
@@ -375,9 +375,6 @@ export async function collectRepositoriesFromSearch(
         )
       );
 
-      if (repositories.length >= limit) {
-        break;
-      }
     }
   }
 
