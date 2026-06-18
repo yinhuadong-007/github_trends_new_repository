@@ -1,6 +1,7 @@
 import fs from 'node:fs';
+import { spawnSync } from 'node:child_process';
 import { describe, expect, it } from 'vitest';
-import { buildWindowsCommandLine, collectRepositoriesFromSearch } from '../src/github.js';
+import { buildWindowsCommandLine, collectRepositoriesFromSearch, resolveWindowsOpenCliInvocation } from '../src/github.js';
 
 describe('github search', () => {
   it('quotes Windows arguments that need it so github search URLs keep ampersands and percents intact', () => {
@@ -16,12 +17,51 @@ describe('github search', () => {
     );
   });
 
-  it('uses one Windows command builder so runtime behavior matches the URL escaping test', () => {
+  it('does not route the default opencli command through cmd.exe string parsing on Windows', () => {
     const source = fs.readFileSync(new URL('../src/github.ts', import.meta.url), 'utf8');
 
-    expect(source).toContain('const cmdLine = buildWindowsCommandLine(command, args);');
+    expect(source).toContain('const invocation = resolveWindowsOpenCliInvocation(command, args);');
     expect(source).not.toContain('function buildWindowsCmdLine');
     expect(source).not.toContain('function escapeWindowsCmdArg');
+  });
+
+  it('keeps browser eval JavaScript as one argument when bypassing cmd.exe parsing', () => {
+    if (process.platform !== 'win32') {
+      return;
+    }
+
+    const apiUrl = 'https://api.github.com/search/repositories?q=ai%20created%3A%3E%3D2026-05-17&sort=stars&order=desc&per_page=100&page=1';
+    const script = `(async function(){ const response = await fetch('${apiUrl}'); return response.ok; })()`;
+    const result = spawnSync(process.execPath, [
+      '-e',
+      'process.stdout.write(JSON.stringify(process.argv.slice(1)))',
+      'browser',
+      'engineering',
+      'eval',
+      script
+    ], { encoding: 'utf8' });
+
+    expect(result.status).toBe(0);
+    expect(JSON.parse(result.stdout)).toEqual(['browser', 'engineering', 'eval', script]);
+  });
+
+  it('resolves the npm opencli shim to node plus the OpenCLI main module on Windows', () => {
+    const script = '(async function(){ return "https://api.github.com/search/repositories?q=ai&sort=stars"; })()';
+
+    const invocation = resolveWindowsOpenCliInvocation('opencli', ['browser', 'engineering', 'eval', script], {
+      APPDATA: 'C:\\Users\\AAA\\AppData\\Roaming'
+    });
+
+    expect(invocation).toEqual({
+      command: process.execPath,
+      args: [
+        'C:\\Users\\AAA\\AppData\\Roaming\\npm\\node_modules\\@jackwener\\opencli\\dist\\src\\main.js',
+        'browser',
+        'engineering',
+        'eval',
+        script
+      ]
+    });
   });
 
   it('collects repositories from browser engineering output and filters repositories older than 30 days', async () => {

@@ -1,4 +1,5 @@
 import { spawn } from 'node:child_process';
+import path from 'node:path';
 import { CommandRunner, CollectRepositoriesOptions, CommandResult, RepoSnapshot } from './types.js';
 
 interface BrowserEvalEnvelope {
@@ -122,17 +123,49 @@ function normalizeStarsCount(value: unknown): number {
 }
 
 function quoteWindowsCommandArg(arg: string): string {
-  return `"${arg.replace(/\^/g, '^^').replace(/&/g, '^^^&').replace(/"/g, '\\"')}"`;
+  return `"${arg.replace(/"/g, '""')}"`;
 }
 
 export function buildWindowsCommandLine(command: string, args: string[]): string {
   return [
     command,
     ...args.map((arg) => {
-      const escaped = arg.replace(/\^/g, '^^').replace(/&/g, '^^^&');
-      return /[\s"]/g.test(escaped) ? quoteWindowsCommandArg(escaped) : escaped;
+      if (/[\s"]/g.test(arg)) {
+        return quoteWindowsCommandArg(arg);
+      }
+
+      return arg.replace(/\^/g, '^^').replace(/&/g, '^^^&');
     })
   ].join(' ');
+}
+
+export function resolveWindowsOpenCliInvocation(
+  command: string,
+  args: string[],
+  env: { APPDATA?: string } = process.env
+): { command: string; args: string[] } | null {
+  const commandName = path.win32.basename(command).toLowerCase();
+  if (!['opencli', 'opencli.cmd', 'opencli.ps1'].includes(commandName)) {
+    return null;
+  }
+
+  const npmRoot = path.win32.dirname(command) === '.'
+    ? env.APPDATA
+      ? path.win32.join(env.APPDATA, 'npm')
+      : null
+    : path.win32.dirname(command);
+
+  if (!npmRoot) {
+    return null;
+  }
+
+  return {
+    command: process.execPath,
+    args: [
+      path.win32.join(npmRoot, 'node_modules', '@jackwener', 'opencli', 'dist', 'src', 'main.js'),
+      ...args
+    ]
+  };
 }
 
 function normalizeGithubItem(item: GithubSearchApiItem, term: string, snapshotDate: string): RepoSnapshot {
@@ -157,8 +190,10 @@ function createDefaultRunner(): CommandRunner {
       return new Promise<CommandResult>((resolve, reject) => {
         let child;
         if (process.platform === 'win32') {
-          const cmdLine = buildWindowsCommandLine(command, args);
-          child = spawn('cmd.exe', ['/d', '/s', '/c', cmdLine], {
+          const invocation = resolveWindowsOpenCliInvocation(command, args);
+          const childCommand = invocation?.command ?? 'cmd.exe';
+          const childArgs = invocation?.args ?? ['/d', '/s', '/c', buildWindowsCommandLine(command, args)];
+          child = spawn(childCommand, childArgs, {
             windowsHide: true,
             shell: false
           });
@@ -248,7 +283,8 @@ function buildWaitBrowserArgs(seconds: number): string[] {
 }
 
 function buildEvalBrowserArgs(url: string): string[] {
-  const script = `(async function(){ const response = await fetch(${JSON.stringify(url)}); if (!response.ok) { throw new Error(\`GitHub search API failed with \${response.status} \${response.statusText}\`); } const payload = await response.json(); return JSON.stringify(payload); })()`;
+  const escapedUrl = url.replace(/\\/g, '\\\\').replace(/'/g, "\\'");
+  const script = `(async function(){ const response = await fetch('${escapedUrl}'); if (!response.ok) { throw new Error(\`GitHub search API failed with \${response.status} \${response.statusText}\`); } const payload = await response.json(); return JSON.stringify(payload); })()`;
   return ['browser', BROWSER_SESSION_NAME, 'eval', script];
 }
 
