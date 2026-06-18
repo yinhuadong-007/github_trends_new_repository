@@ -2,21 +2,22 @@
 
 GitHub AI 词根趋势工具。
 
-## 流程
+## 项目逻辑流程图
 
 ```mermaid
-flowchart TD
-    A[读取配置<br/>root terms / .env] --> B[通过 opencli 搜索 GitHub 仓库]
-    B --> C[每个词根只抓 1 页<br/>每页 20 条]
-    C --> D[提取仓库字段<br/>url / stargazers_count / description / created_at]
-    D --> E{是否在 30 天内且未见过}
-    E -- 否 --> F[丢弃该仓库]
-    E -- 是 --> G[按词根写入 SQLite 基线]
-    G --> H{首次出现该词根?}
-    H -- 是 --> I[只更新基线，不输出仓库]
-    H -- 否 --> J[把新增仓库加入本次增量]
-    I --> K[按日期+时间写 JSON 报告]
-    J --> K[按日期+时间写 JSON 报告]
+flowchart LR
+    A[读取配置<br/>.env / root terms / opencli 命令] --> B[遍历词根]
+    B --> C[通过 opencli 搜索 GitHub 仓库]
+    C --> D[按 created_at 过滤最近 30 天结果]
+    D --> E{是否有新增仓库?}
+    E -- 否 --> F[记录本次结果<br/>写入 JSON 报告]
+    E -- 是 --> G[按 fullName 去重<br/>按 stars 排序]
+    G --> H[写入 SQLite 基线 / 快照]
+    H --> F
+    F --> I{Feishu Webhook 是否启用?}
+    I -- 否 --> J[结束]
+    I -- 是 --> K[发送 Feishu 通知]
+    K --> J
 ```
 
 ## 启动命令
