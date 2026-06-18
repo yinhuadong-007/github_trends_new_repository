@@ -8,8 +8,6 @@ const savedEnv = {
   DATABASE_URL: process.env.DATABASE_URL,
   OUTPUT_PATH: process.env.OUTPUT_PATH,
   ROOT_TERMS_PATH: process.env.ROOT_TERMS_PATH,
-  SCORING_PATH: process.env.SCORING_PATH,
-  FEISHU_WEBHOOK_URL: process.env.FEISHU_WEBHOOK_URL,
   OPENCLI_COMMAND: process.env.OPENCLI_COMMAND,
   OPENCLI_SEARCH_LIMIT: process.env.OPENCLI_SEARCH_LIMIT,
   OPENCLI_SEARCH_DELAY_MS: process.env.OPENCLI_SEARCH_DELAY_MS
@@ -35,16 +33,12 @@ describe.sequential('runTrendJob', () => {
     const dbPath = path.join(dir, 'trend.sqlite');
     const outputPath = path.join(dir, 'latest.json');
     const rootTermsPath = path.join(dir, 'root-terms.json');
-    const scoringPath = path.join(dir, 'scoring.json');
 
     writeFileSync(rootTermsPath, JSON.stringify(['ai']), 'utf8');
-    writeFileSync(scoringPath, JSON.stringify({ growthRateWeight: 0.6, absoluteDeltaWeight: 0.4 }), 'utf8');
 
     process.env.DATABASE_URL = dbPath;
     process.env.OUTPUT_PATH = outputPath;
     process.env.ROOT_TERMS_PATH = rootTermsPath;
-    process.env.SCORING_PATH = scoringPath;
-    process.env.FEISHU_WEBHOOK_URL = 'https://example.com/feishu';
     process.env.OPENCLI_COMMAND = 'opencli';
     process.env.OPENCLI_SEARCH_LIMIT = '1000';
     process.env.OPENCLI_SEARCH_DELAY_MS = '0';
@@ -146,15 +140,6 @@ describe.sequential('runTrendJob', () => {
       }
     };
 
-    const fetchImpl: typeof fetch = async (input, init) => {
-      const url = String(input);
-      if (init?.method === 'POST' && url === 'https://example.com/feishu') {
-        throw new Error('Feishu webhook should not be called when ranking is removed');
-      }
-
-      throw new Error(`Unexpected request: ${url}`);
-    };
-
     const logger = {
       log: (...args: string[]) => logs.push(args.join(' ')),
       warn: (...args: string[]) => logs.push(`WARN ${args.join(' ')}`),
@@ -165,7 +150,6 @@ describe.sequential('runTrendJob', () => {
     const first = await runTrendJob({
       now: new Date('2026-06-16T08:09:10Z'),
       commandRunner,
-      fetchImpl,
       logger
     });
 
@@ -185,7 +169,6 @@ describe.sequential('runTrendJob', () => {
     const second = await runTrendJob({
       now: new Date('2026-06-17T08:09:10Z'),
       commandRunner,
-      fetchImpl,
       logger
     });
 

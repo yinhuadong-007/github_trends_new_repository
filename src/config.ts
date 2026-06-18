@@ -1,7 +1,7 @@
 import { readFile, writeFile, mkdir } from 'node:fs/promises';
 import { existsSync, readFileSync } from 'node:fs';
 import path from 'node:path';
-import { ScoringConfig, RuntimeConfig } from './types.js';
+import { RuntimeConfig } from './types.js';
 
 export const projectRoot = process.cwd();
 
@@ -59,28 +59,15 @@ export async function loadRootTerms(filePath = resolveProjectPath('config', 'roo
   return parsed.map((item) => item.trim());
 }
 
-export async function loadScoringConfig(filePath = resolveProjectPath('config', 'scoring.json')): Promise<ScoringConfig> {
-  const raw = await readFile(filePath, 'utf8');
-  const parsed = JSON.parse(stripBom(raw)) as Partial<ScoringConfig>;
-  const growthRateWeight = Number(parsed.growthRateWeight);
-  const absoluteDeltaWeight = Number(parsed.absoluteDeltaWeight);
-  if (!Number.isFinite(growthRateWeight) || !Number.isFinite(absoluteDeltaWeight)) {
-    throw new Error(`Invalid scoring config: ${filePath}`);
-  }
-  return { growthRateWeight, absoluteDeltaWeight };
-}
-
 export function loadRuntimeConfig(): RuntimeConfig {
   loadProjectEnv();
   return {
     openCliCommand: process.env.OPENCLI_COMMAND || 'opencli',
     openCliSearchLimit: Number(process.env.OPENCLI_SEARCH_LIMIT ?? '1000'),
     openCliSearchDelayMs: Number(process.env.OPENCLI_SEARCH_DELAY_MS ?? '2000'),
-    feishuWebhookUrl: process.env.FEISHU_WEBHOOK_URL || undefined,
     databasePath: process.env.DATABASE_URL || resolveProjectPath('data', 'github-trending.sqlite'),
     outputPath: process.env.OUTPUT_PATH || resolveProjectPath('output', 'latest.json'),
-    rootTermsPath: process.env.ROOT_TERMS_PATH || resolveProjectPath('config', 'root-terms.json'),
-    scoringPath: process.env.SCORING_PATH || resolveProjectPath('config', 'scoring.json')
+    rootTermsPath: process.env.ROOT_TERMS_PATH || resolveProjectPath('config', 'root-terms.json')
   };
 }
 
@@ -92,11 +79,9 @@ export async function writeDefaultProjectFiles() {
       'OPENCLI_COMMAND=opencli',
       'OPENCLI_SEARCH_LIMIT=1000',
       'OPENCLI_SEARCH_DELAY_MS=2000',
-      'FEISHU_WEBHOOK_URL=',
       'DATABASE_URL=',
       'OUTPUT_PATH=',
-      'ROOT_TERMS_PATH=',
-      'SCORING_PATH='
+      'ROOT_TERMS_PATH='
     ].join('\n') + '\n',
     'utf8'
   );

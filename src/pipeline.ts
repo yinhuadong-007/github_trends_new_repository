@@ -57,7 +57,8 @@ export async function runTrendJob(options: RunTrendJobOptions = {}): Promise<Tre
   const db = await TrendDatabase.open(runtimeConfig.databasePath);
   const runDate = toDateString(now);
   const runTimestamp = toTimestampString(now);
-  const outputFile = path.join(path.dirname(runtimeConfig.outputPath), `${runTimestamp}.json`);
+  const outputDirectory = path.dirname(runtimeConfig.outputPath);
+  const outputFile = path.join(outputDirectory, `${runTimestamp}.json`);
   const cutoffDate = new Date(now.getTime() - 30 * 24 * 60 * 60 * 1000);
   const allNewRepositories: RepoSnapshot[] = [];
   const errors: string[] = [];
@@ -121,7 +122,7 @@ export async function runTrendJob(options: RunTrendJobOptions = {}): Promise<Tre
       errors
     };
 
-    await mkdir(path.dirname(outputFile), { recursive: true });
+    await mkdir(outputDirectory, { recursive: true });
     await writeFile(outputFile, JSON.stringify(output, null, 2), 'utf8');
 
     logger.log(`Fetched ${totalFetched} repositories, wrote ${repositories.length} new repositories to ${outputFile}.`);
@@ -130,4 +131,3 @@ export async function runTrendJob(options: RunTrendJobOptions = {}): Promise<Tre
     db.close();
   }
 }
-
