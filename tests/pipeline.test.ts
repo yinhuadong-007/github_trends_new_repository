@@ -8,6 +8,7 @@ const savedEnv = {
   DATABASE_URL: process.env.DATABASE_URL,
   OUTPUT_PATH: process.env.OUTPUT_PATH,
   ROOT_TERMS_PATH: process.env.ROOT_TERMS_PATH,
+  FEISHU_WEBHOOK_URL: process.env.FEISHU_WEBHOOK_URL,
   OPENCLI_COMMAND: process.env.OPENCLI_COMMAND,
   OPENCLI_SEARCH_LIMIT: process.env.OPENCLI_SEARCH_LIMIT,
   OPENCLI_SEARCH_DELAY_MS: process.env.OPENCLI_SEARCH_DELAY_MS
@@ -39,12 +40,14 @@ describe.sequential('runTrendJob', () => {
     process.env.DATABASE_URL = dbPath;
     process.env.OUTPUT_PATH = outputPath;
     process.env.ROOT_TERMS_PATH = rootTermsPath;
+    process.env.FEISHU_WEBHOOK_URL = 'https://example.com/feishu';
     process.env.OPENCLI_COMMAND = 'opencli';
     process.env.OPENCLI_SEARCH_LIMIT = '1000';
     process.env.OPENCLI_SEARCH_DELAY_MS = '0';
 
     let runPhase: 'first' | 'second' = 'first';
     const logs: string[] = [];
+    const feishuBodies: string[] = [];
     const commandRunner = {
       async run(command: string, args: string[]) {
         expect(command).toBe('opencli');
@@ -140,6 +143,17 @@ describe.sequential('runTrendJob', () => {
       }
     };
 
+    const fetchImpl: typeof fetch = async (input, init) => {
+      const url = String(input);
+      if (init?.method === 'POST' && url === 'https://example.com/feishu') {
+        const body = typeof init?.body === 'string' ? init.body : '';
+        feishuBodies.push(body);
+        return new Response(JSON.stringify({ ok: true }), { status: 200 });
+      }
+
+      throw new Error(`Unexpected request: ${url}`);
+    };
+
     const logger = {
       log: (...args: string[]) => logs.push(args.join(' ')),
       warn: (...args: string[]) => logs.push(`WARN ${args.join(' ')}`),
@@ -150,6 +164,7 @@ describe.sequential('runTrendJob', () => {
     const first = await runTrendJob({
       now: new Date('2026-06-16T08:09:10Z'),
       commandRunner,
+      fetchImpl,
       logger
     });
 
@@ -164,11 +179,16 @@ describe.sequential('runTrendJob', () => {
       repositories: []
     });
     expect(JSON.parse(readFileSync(firstOutputFile, 'utf8'))).not.toHaveProperty('rankings');
+    expect(feishuBodies).toHaveLength(1);
+    const firstFeishu = JSON.parse(feishuBodies[0]) as { content?: { text?: string } };
+    expect(firstFeishu.content?.text).toContain('GitHub trending report: 2026-06-16');
+    expect(firstFeishu.content?.text).toContain(firstOutputFile);
 
     runPhase = 'second';
     const second = await runTrendJob({
       now: new Date('2026-06-17T08:09:10Z'),
       commandRunner,
+      fetchImpl,
       logger
     });
 
@@ -193,6 +213,10 @@ describe.sequential('runTrendJob', () => {
       ]
     });
     expect(JSON.parse(readFileSync(secondOutputFile, 'utf8'))).not.toHaveProperty('rankings');
+    expect(feishuBodies).toHaveLength(2);
+    const secondFeishu = JSON.parse(feishuBodies[1]) as { content?: { text?: string } };
+    expect(secondFeishu.content?.text).toContain('GitHub trending report: 2026-06-17');
+    expect(secondFeishu.content?.text).toContain(secondOutputFile);
     expect(readdirSync(dir).filter((name) => /^\d{4}-\d{2}-\d{2}-\d{2}-\d{2}-\d{2}\.json$/.test(name))).toEqual([
       '2026-06-16-08-09-10.json',
       '2026-06-17-08-09-10.json'

@@ -65,6 +65,7 @@ export function loadRuntimeConfig(): RuntimeConfig {
     openCliCommand: process.env.OPENCLI_COMMAND || 'opencli',
     openCliSearchLimit: Number(process.env.OPENCLI_SEARCH_LIMIT ?? '1000'),
     openCliSearchDelayMs: Number(process.env.OPENCLI_SEARCH_DELAY_MS ?? '2000'),
+    feishuWebhookUrl: process.env.FEISHU_WEBHOOK_URL || undefined,
     databasePath: process.env.DATABASE_URL || resolveProjectPath('data', 'github-trending.sqlite'),
     outputPath: process.env.OUTPUT_PATH || resolveProjectPath('output', 'latest.json'),
     rootTermsPath: process.env.ROOT_TERMS_PATH || resolveProjectPath('config', 'root-terms.json')
@@ -79,6 +80,7 @@ export async function writeDefaultProjectFiles() {
       'OPENCLI_COMMAND=opencli',
       'OPENCLI_SEARCH_LIMIT=1000',
       'OPENCLI_SEARCH_DELAY_MS=2000',
+      'FEISHU_WEBHOOK_URL=',
       'DATABASE_URL=',
       'OUTPUT_PATH=',
       'ROOT_TERMS_PATH='

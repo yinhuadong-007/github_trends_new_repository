@@ -3,6 +3,7 @@ import path from 'node:path';
 import { collectRepositoriesFromSearch } from './github.js';
 import { TrendDatabase } from './db.js';
 import { ensureDirectories, loadRootTerms, loadRuntimeConfig } from './config.js';
+import { formatFeishuText, sendFeishuWebhook } from './notify.js';
 import { LogHelper } from './utils/LogHelper.js';
 import { CommandRunner, RepoSnapshot, TrendRunReport } from './types.js';
 
@@ -126,6 +127,17 @@ export async function runTrendJob(options: RunTrendJobOptions = {}): Promise<Tre
     await writeFile(outputFile, JSON.stringify(output, null, 2), 'utf8');
 
     logger.log(`Fetched ${totalFetched} repositories, wrote ${repositories.length} new repositories to ${outputFile}.`);
+
+    if (runtimeConfig.feishuWebhookUrl) {
+      try {
+        await sendFeishuWebhook(runtimeConfig.feishuWebhookUrl, formatFeishuText(output), options.fetchImpl);
+      } catch (error) {
+        const message = error instanceof Error ? error.message : String(error);
+        errors.push(`feishu: ${message}`);
+        logger.warn(message);
+      }
+    }
+
     return output;
   } finally {
     db.close();

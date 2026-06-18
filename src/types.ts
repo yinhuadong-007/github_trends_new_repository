@@ -42,6 +42,7 @@ export interface RuntimeConfig {
   openCliCommand: string;
   openCliSearchLimit: number;
   openCliSearchDelayMs: number;
+  feishuWebhookUrl?: string;
   databasePath: string;
   outputPath: string;
   rootTermsPath: string;
