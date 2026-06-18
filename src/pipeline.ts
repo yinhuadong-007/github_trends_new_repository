@@ -51,7 +51,12 @@ export async function runTrendJob(options: RunTrendJobOptions = {}) {
   const errors: string[] = [];
 
   try {
-    for (const term of rootTerms) {
+    for (const [index, term] of rootTerms.entries()) {
+      const position = `${index + 1}/${rootTerms.length}`;
+      logger.log(`Starting ${position} ${term}`);
+      let fetchedForTerm = 0;
+      let failed = false;
+
       try {
         const repos = await collectRepositoriesFromSearch(term, {
           commandRunner: options.commandRunner,
@@ -60,12 +65,16 @@ export async function runTrendJob(options: RunTrendJobOptions = {}) {
           searchLimit: runtimeConfig.openCliSearchLimit,
           snapshotDate: runDate,
         });
+        fetchedForTerm = repos.length;
         allFetched.push(...repos);
       } catch (error) {
+        failed = true;
         const message = error instanceof Error ? error.message : String(error);
         errors.push(`${term}: ${message}`);
         logger.warn(message);
       } finally {
+        logger.log(`Finished ${position} ${term}${failed ? ' with error' : ''}: ${fetchedForTerm} repositories`);
+
         if (requestDelayMs > 0) {
           await sleep(requestDelayMs);
         }

@@ -51,6 +51,12 @@ describe.sequential('runTrendJob', () => {
 
     let runPhase: 'first' | 'second' = 'first';
     const feishuBodies: string[] = [];
+    const logs: string[] = [];
+    const logger = {
+      log: (...args: string[]) => logs.push(args.join(' ')),
+      warn: (...args: string[]) => logs.push(`WARN ${args.join(' ')}`),
+      error: (...args: string[]) => logs.push(`ERR ${args.join(' ')}`)
+    };
     const commandRunner = {
       async run(command: string, args: string[]) {
         expect(command).toBe('opencli');
@@ -106,12 +112,12 @@ describe.sequential('runTrendJob', () => {
     };
 
     runPhase = 'first';
-    const first = await runTrendJob({ now: new Date('2026-06-16T00:00:00Z'), commandRunner, fetchImpl, logger: console });
+    const first = await runTrendJob({ now: new Date('2026-06-16T00:00:00Z'), commandRunner, fetchImpl, logger });
     expect(first.rankings).toHaveLength(0);
     expect(JSON.parse(readFileSync(outputPath, 'utf8')).previousRunDate).toBeNull();
 
     runPhase = 'second';
-    const second = await runTrendJob({ now: new Date('2026-06-17T00:00:00Z'), commandRunner, fetchImpl, logger: console });
+    const second = await runTrendJob({ now: new Date('2026-06-17T00:00:00Z'), commandRunner, fetchImpl, logger });
     expect(second.previousRunDate).toBe('2026-06-16');
     expect(second.rankings).toHaveLength(1);
     expect(second.rankings[0]).toMatchObject({
@@ -125,5 +131,7 @@ describe.sequential('runTrendJob', () => {
     expect(feishuBodies[0]).not.toContain('Errors:');
     expect(JSON.parse(readFileSync(outputPath, 'utf8')).rankings).toHaveLength(1);
     expect(JSON.parse(readFileSync(outputPath, 'utf8')).rankings[0].delta).toBe(20);
+    expect(logs.some((line) => line.includes('Starting 1/1 ai'))).toBe(true);
+    expect(logs.some((line) => line.includes('Finished 1/1 ai'))).toBe(true);
   });
 });
