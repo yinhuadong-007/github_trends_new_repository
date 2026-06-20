@@ -1,6 +1,7 @@
 import { writeDefaultProjectFiles } from './config.js';
 import { runTrendJob } from './pipeline.js';
 import { LogHelper } from './utils/LogHelper.js';
+import { pathToFileURL } from 'node:url';
 
 const DAILY_RUN_HOUR = 10;
 const DAILY_RUN_MINUTE = 0;
@@ -32,6 +33,30 @@ export interface StartDailyModeOptions {
   setTimeoutImpl?: typeof setTimeout;
 }
 
+type CliCommand = 'init' | 'run' | 'watch' | 'daily';
+
+function isCliCommand(value: string): value is CliCommand {
+  return value === 'init' || value === 'run' || value === 'watch' || value === 'daily';
+}
+
+export function resolveCliCommand(argv = process.argv, env = process.env): CliCommand {
+  const rawArg = argv[2];
+  if (rawArg) {
+    const normalized = rawArg.replace(/^--+/, '');
+    if (isCliCommand(normalized)) {
+      return normalized;
+    }
+  }
+
+  for (const command of ['init', 'run', 'watch', 'daily'] as const) {
+    if (env[`npm_config_${command}`] === 'true') {
+      return command;
+    }
+  }
+
+  return 'run';
+}
+
 export async function startDailyMode(options: StartDailyModeOptions = {}) {
   const startTime = options.now ?? new Date();
   const runTrendJobImpl = options.runTrendJobImpl ?? runTrendJob;
@@ -57,7 +82,7 @@ async function runDailyMode(now: Date | undefined) {
 }
 
 async function main() {
-  const [, , command = 'run'] = process.argv;
+  const command = resolveCliCommand();
   const now = parseRunDate();
 
   if (command === 'init') {
@@ -91,7 +116,9 @@ async function main() {
   await runTrendJob({ now });
 }
 
-main().catch((error) => {
-  LogHelper.error('CLI failed', error instanceof Error ? error.stack ?? error.message : String(error));
-  process.exit(1);
-});
+if (import.meta.url === pathToFileURL(process.argv[1] ?? '').href) {
+  main().catch((error) => {
+    LogHelper.error('CLI failed', error instanceof Error ? error.stack ?? error.message : String(error));
+    process.exit(1);
+  });
+}

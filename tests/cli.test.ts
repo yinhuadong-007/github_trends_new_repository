@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import fs from 'node:fs';
-import { getNextDailyRunTime, startDailyMode } from '../src/cli.js';
+import { getNextDailyRunTime, resolveCliCommand, startDailyMode } from '../src/cli.js';
 import type { RunTrendJobOptions } from '../src/pipeline.js';
 import type { TrendRunReport } from '../src/types.js';
 
@@ -9,6 +9,13 @@ describe('cli daily mode', () => {
     const source = fs.readFileSync(new URL('../src/cli.ts', import.meta.url), 'utf8');
 
     expect(source).not.toContain('process.exit(0);');
+  });
+
+  it('resolves npm --daily flags to daily mode', () => {
+    expect(resolveCliCommand(['node', 'cli'], { npm_config_daily: 'true' })).toBe('daily');
+    expect(resolveCliCommand(['node', 'cli', '--daily'], {})).toBe('daily');
+    expect(resolveCliCommand(['node', 'cli', '--watch'], {})).toBe('watch');
+    expect(resolveCliCommand(['node', 'cli', '--init'], {})).toBe('init');
   });
 
   it('schedules the next run for tomorrow at 10:00', () => {
