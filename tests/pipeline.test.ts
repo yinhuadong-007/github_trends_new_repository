@@ -2,6 +2,7 @@ import { mkdtempSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
+import { TrendDatabase } from '../src/db.js';
 import { runTrendJob } from '../src/pipeline.js';
 
 const savedEnv = {
@@ -77,7 +78,7 @@ describe.sequential('runTrendJob', () => {
                 html_url: 'https://github.com/octo/ai-repo',
                 description: 'AI repo',
                 created_at: '2026-06-10T00:00:00Z',
-                stargazers_count: 100
+                stargazers_count: 600
               },
               {
                 full_name: 'octo/ai-repo-two',
@@ -93,21 +94,14 @@ describe.sequential('runTrendJob', () => {
                 html_url: 'https://github.com/octo/ai-repo',
                 description: 'AI repo',
                 created_at: '2026-06-10T00:00:00Z',
-                stargazers_count: 120
-              },
-              {
-                full_name: 'octo/ai-repo-two',
-                html_url: 'https://github.com/octo/ai-repo-two',
-                description: 'AI repo two',
-                created_at: '2026-06-09T00:00:00Z',
-                stargazers_count: 100
+                stargazers_count: 620
               },
               {
                 full_name: 'octo/ai-repo-three',
                 html_url: 'https://github.com/octo/ai-repo-three',
                 description: 'AI repo three',
                 created_at: '2026-06-08T00:00:00Z',
-                stargazers_count: 80
+                stargazers_count: 700
               }
             ];
         return {
@@ -163,6 +157,9 @@ describe.sequential('runTrendJob', () => {
       totalNewRepositories: 0,
       repositories: []
     });
+    const firstDb = await TrendDatabase.open(dbPath);
+    expect(firstDb.listKeywordBaselineNames('ai')).toEqual(new Set(['octo/ai-repo']));
+    firstDb.close();
 
     runPhase = 'second';
     const second = await runTrendJob({
@@ -184,7 +181,7 @@ describe.sequential('runTrendJob', () => {
     expect(JSON.parse(readFileSync(secondOutputFile, 'utf8'))).toMatchObject({
       runDate: '2026-06-17',
       runTimestamp: '2026-06-17-08-09-10',
-      totalFetched: 3,
+      totalFetched: 2,
       totalNewRepositories: 1,
       repositories: [
         {
@@ -203,6 +200,9 @@ describe.sequential('runTrendJob', () => {
         }
       ]
     });
+    const secondDb = await TrendDatabase.open(dbPath);
+    expect(secondDb.listKeywordBaselineNames('ai')).toEqual(new Set(['octo/ai-repo', 'octo/ai-repo-three']));
+    secondDb.close();
     expect(readdirSync(dir).filter((name) => /^\d{4}-\d{2}-\d{2}-\d{2}-\d{2}-\d{2}\.json$/.test(name))).toEqual([
       '2026-06-16-08-09-10.json',
       '2026-06-17-08-09-10.json'

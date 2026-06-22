@@ -36,6 +36,10 @@ function dedupeSnapshots(repos: RepoSnapshot[]): RepoSnapshot[] {
   return sortSnapshots([...deduped.values()]);
 }
 
+function shouldPersistSnapshot(repo: RepoSnapshot): boolean {
+  return repo.stargazersCount > 500;
+}
+
 function sleep(ms: number) {
   return new Promise((resolve) => setTimeout(resolve, ms));
 }
@@ -89,11 +93,23 @@ export async function runTrendJob(options: RunTrendJobOptions = {}): Promise<Tre
         fetchedForTerm = result.totalFetched;
         totalFetched += result.totalFetched;
 
+        const persistableRepositories = result.repositories.filter(shouldPersistSnapshot);
+
         if (!baselineExists) {
-          seededTerms.push(term);
-          db.insertKeywordBaselineNames(term, result.repositories.map((repo) => repo.fullName), runTimestamp);
-        } else if (result.repositories.length > 0) {
-          db.insertKeywordBaselineNames(term, result.repositories.map((repo) => repo.fullName), runTimestamp);
+          if (persistableRepositories.length > 0) {
+            seededTerms.push(term);
+            db.insertKeywordBaselineNames(
+              term,
+              persistableRepositories.map((repo) => repo.fullName),
+              runTimestamp
+            );
+          }
+        } else if (persistableRepositories.length > 0) {
+          db.insertKeywordBaselineNames(
+            term,
+            persistableRepositories.map((repo) => repo.fullName),
+            runTimestamp
+          );
           allNewRepositories.push(...result.repositories);
         }
       } catch (error) {
