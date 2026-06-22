@@ -17,7 +17,7 @@ interface GithubSearchApiItem {
 
 const BROWSER_SESSION_NAME = 'engineering';
 const BROWSER_OPEN_WAIT_SECONDS = 2;
-const GITHUB_SEARCH_PAGE_SIZE = 20;
+const GITHUB_SEARCH_PAGE_SIZE = 12;
 const GITHUB_SEARCH_MAX_PAGES = 1;
 
 function extractJsonValue(text: string): string {
