@@ -134,7 +134,7 @@ describe.sequential('runTrendJob', () => {
 
     runPhase = 'first';
     const first = await runTrendJob({
-      now: new Date('2026-06-16T08:09:10Z'),
+      now: new Date('2026-06-16T08:09:10+08:00'),
       commandRunner,
       fetchImpl,
       logger
@@ -163,7 +163,7 @@ describe.sequential('runTrendJob', () => {
 
     runPhase = 'second';
     const second = await runTrendJob({
-      now: new Date('2026-06-17T08:09:10Z'),
+      now: new Date('2026-06-17T08:09:10+08:00'),
       commandRunner,
       fetchImpl,
       logger

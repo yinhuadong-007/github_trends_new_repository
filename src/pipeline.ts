@@ -5,14 +5,15 @@ import { TrendDatabase } from './db.js';
 import { ensureDirectories, loadRootTerms, loadRuntimeConfig } from './config.js';
 import { formatFeishuText, sendFeishuWebhook } from './notify.js';
 import { LogHelper } from './utils/LogHelper.js';
+import { formatLocalDateForFile, formatLocalTimestampForFile } from './utils/local-time.js';
 import { CommandRunner, RepoSnapshot, TrendRunReport } from './types.js';
 
 function toDateString(date: Date): string {
-  return date.toISOString().slice(0, 10);
+  return formatLocalDateForFile(date);
 }
 
 function toTimestampString(date: Date): string {
-  return `${date.toISOString().slice(0, 19).replace('T', '-').replace(/:/g, '-')}`;
+  return formatLocalTimestampForFile(date);
 }
 
 function sortSnapshots(repos: RepoSnapshot[]): RepoSnapshot[] {
