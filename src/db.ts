@@ -49,7 +49,8 @@ export class TrendDatabase {
     const statement = this.db.prepare(
       `INSERT INTO keyword_baselines (term, full_name, recorded_at)
        VALUES (@term, @fullName, @recordedAt)
-       ON CONFLICT(term, full_name) DO NOTHING`
+       ON CONFLICT(term, full_name) DO UPDATE SET
+         recorded_at = excluded.recorded_at`
     );
 
     this.db.exec('BEGIN');
